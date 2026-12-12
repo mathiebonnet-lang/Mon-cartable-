@@ -1,0 +1,416 @@
+// ================= APPLICATION =================
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NIVEAUX = ['6e', '5e', '4e', '3e', '2nde', '1re', 'Tle', 'STI2D', 'Sup'];
+const NOM_NIVEAU = { '6e': '6e', '5e': '5e', '4e': '4e', '3e': '3e', '2nde': 'Seconde', '1re': 'Première', Tle: 'Terminale', STI2D: 'STI2D', Sup: 'Supérieur' };
+const MATIERES = { maths: { nom: 'Maths', ico: '📐', coul: 'bleu' }, physique: { nom: 'Physique-Chimie', ico: '⚗️', coul: 'vert' } };
+
+// ---------- Stockage ----------
+const DB = {
+  get(k, def) { try { const v = localStorage.getItem('prof.' + k); return v ? JSON.parse(v) : def; } catch { return def; } },
+  set(k, v) { localStorage.setItem('prof.' + k, JSON.stringify(v)); },
+};
+let cours = DB.get('cours', []);
+let favoris = DB.get('favoris', []);
+let feuille = DB.get('feuille', []);
+let reglages = DB.get('reglages', { nom: 'Papa', taille: 'normal', tutoVu: false });
+const sauver = () => { DB.set('cours', cours); DB.set('favoris', favoris); DB.set('feuille', feuille); DB.set('reglages', reglages); };
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+// ---------- Dates ----------
+const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const parseIso = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const aujourdhui = () => iso(new Date());
+const ajoutJours = (s, n) => { const d = parseIso(s); d.setDate(d.getDate() + n); return iso(d); };
+const lundiDe = (s) => { const d = parseIso(s); const j = (d.getDay() + 6) % 7; d.setDate(d.getDate() - j); return iso(d); };
+const dateLongue = (s) => { const d = parseIso(s); return `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}`; };
+const Maj = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const heureFin = (h, duree) => { const [H, M] = h.split(':').map(Number); const t = H * 60 + M + duree; return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+const hTxt = (h) => h.replace(':', 'h');
+const triCours = (a, b) => (a.date + a.heure).localeCompare(b.date + b.heure);
+const estPasse = (c) => c.date + ' ' + c.heure <= aujourdhui() + ' ' + new Date().toTimeString().slice(0, 5);
+
+// ---------- Fenêtres, messages ----------
+function demander(message, boutons) {
+  return new Promise((res) => {
+    const v = document.createElement('div'); v.className = 'voile';
+    v.innerHTML = `<div class="fenetre"><p>${message}</p><div class="pile">${boutons.map((b, i) => `<button class="btn ${b.coul || ''}" data-i="${i}">${b.texte}</button>`).join('')}</div></div>`;
+    v.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { v.remove(); res(boutons[+b.dataset.i].val); } else if (e.target === v) { v.remove(); res(null); } });
+    document.body.appendChild(v);
+  });
+}
+function toast(msg) { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2200); }
+
+// ---------- Navigation ----------
+const aller = (h) => { location.hash = h; };
+function barre(titre, retour = '#/') {
+  return `<div class="barre"><button class="btn-barre" onclick="retour('${retour}')">⬅ Retour</button><h1>${titre}</h1><button class="btn-barre" onclick="aller('#/')" aria-label="Accueil">🏠</button></div>`;
+}
+window.retour = (h) => { if (history.length > 1 && sessionStorage.getItem('prof.nav')) history.back(); else aller(h); };
+window.aller = aller;
+
+const routes = [];
+const route = (re, fn) => routes.push([re, fn]);
+function rendre() {
+  const h = location.hash || '#/';
+  document.body.classList.remove('avec-actions');
+  $('#actions').innerHTML = '';
+  for (const [re, fn] of routes) { const m = h.match(re); if (m) { $('#app').innerHTML = fn(...m.slice(1).map(decodeURIComponent)) || ''; window.scrollTo(0, 0); apres.forEach((f) => f()); apres = []; return; } }
+  aller('#/');
+}
+let apres = [];
+const ensuite = (f) => apres.push(f);
+window.addEventListener('hashchange', () => { sessionStorage.setItem('prof.nav', '1'); rendre(); });
+
+// ================= ACCUEIL =================
+route(/^#\/$/, () => {
+  const auj = aujourdhui();
+  const h = new Date().getHours();
+  const salut = h < 18 ? 'Bonjour' : 'Bonsoir';
+  const duJour = cours.filter((c) => c.date === auj).sort(triCours);
+  const prochains = cours.filter((c) => c.date > auj).sort(triCours).slice(0, 3);
+  const aPayer = cours.filter((c) => !c.paye && estPasse(c)).length;
+  return `
+  <p class="salut">${salut} ${esc(reglages.nom)} ! 👋</p>
+  <p class="sous">${Maj(dateLongue(auj))}</p>
+  <div class="grosboutons">
+    <button class="gros agenda" onclick="aller('#/agenda')"><span class="ico">📅</span>Mon agenda</button>
+    <button class="gros exos" onclick="aller('#/exos')"><span class="ico">📝</span>Exercices</button>
+  </div>
+  <div class="carte">
+    <h2>Aujourd'hui</h2>
+    ${duJour.length ? duJour.map(ligneCours).join('') : '<p class="vide">Pas de cours aujourd\'hui.</p>'}
+    ${prochains.length ? `<div class="titre-section">Prochains cours</div>${prochains.map((c) => ligneCours(c, true)).join('')}` : ''}
+  </div>
+  ${aPayer ? `<button class="btn orange" onclick="aller('#/agenda/payer')">💶 ${aPayer} cours pas encore payé${aPayer > 1 ? 's' : ''}</button>` : ''}
+  <div class="petitsboutons">
+    <button class="btn" onclick="aller('#/favoris')">⭐ Exercices gardés</button>
+    <button class="btn" onclick="aller('#/feuille')">📄 Ma feuille${feuille.length ? ' (' + feuille.length + ')' : ''}</button>
+    <button class="btn" onclick="lancerTuto()">❓ Revoir le tuto</button>
+    <button class="btn" onclick="aller('#/reglages')">⚙️ Réglages</button>
+  </div>`;
+});
+
+// ================= AGENDA =================
+function ligneCours(c, avecDate = false) {
+  const passe = estPasse(c);
+  const etat = c.paye ? 'oui' : passe ? 'non' : 'futur';
+  const libelle = c.paye ? '✓ Payé' : passe ? 'À payer' : 'Pas encore';
+  return `<div class="cours">
+    <button class="cours-info" onclick="aller('#/cours/${c.id}')">
+      <div class="cours-heure">${avecDate ? Maj(dateLongue(c.date)) + ' · ' : ''}${hTxt(c.heure)} – ${hTxt(heureFin(c.heure, c.duree))}</div>
+      <div class="cours-eleve">${esc(c.eleve)}${c.matiere ? ' · ' + esc(c.matiere) : ''}</div>
+      ${c.lieu ? `<div class="cours-detail">📍 ${esc(c.lieu)}</div>` : ''}
+      ${c.notes ? `<div class="cours-detail">📝 ${esc(c.notes)}</div>` : ''}
+    </button>
+    <button class="btn-paye ${etat}" onclick="basculerPaye('${c.id}')" aria-label="Payé ?"><span class="e">💶</span>${libelle}</button>
+  </div>`;
+}
+window.basculerPaye = async (id) => {
+  const c = cours.find((x) => x.id === id); if (!c) return;
+  if (c.paye) {
+    const r = await demander(`Le cours de <b>${esc(c.eleve)}</b> du ${dateLongue(c.date)} est marqué payé. Le remettre en « à payer » ?`, [{ texte: 'Oui, pas encore payé', val: true, coul: 'orange' }, { texte: 'Non, laisser payé', val: false }]);
+    if (!r) return;
+    c.paye = false;
+  } else { c.paye = true; toast('💶 Cours marqué payé'); }
+  sauver(); rendre();
+};
+
+let semaine = null;
+route(/^#\/agenda$/, () => {
+  if (!semaine) semaine = lundiDe(aujourdhui());
+  const auj = aujourdhui(); const dim = ajoutJours(semaine, 6);
+  const aPayer = cours.filter((c) => !c.paye && estPasse(c)).length;
+  const dl = parseIso(semaine), dd = parseIso(dim);
+  let html = barre('Mon agenda') + onglets('semaine', aPayer);
+  html += `<button class="btn vert" onclick="aller('#/cours/nouveau')">➕ Nouveau cours</button>
+  <div class="semaine-titre">Semaine du ${dl.getDate()} ${MOIS[dl.getMonth()]} au ${dd.getDate()} ${MOIS[dd.getMonth()]}</div>
+  <div class="nav-semaine">
+    <button class="btn" onclick="changerSemaine(-7)">◀ Avant</button>
+    ${semaine !== lundiDe(auj) ? `<button class="btn leger" onclick="changerSemaine(0)">Aujourd'hui</button>` : ''}
+    <button class="btn" onclick="changerSemaine(7)">Après ▶</button>
+  </div>`;
+  for (let i = 0; i < 7; i++) {
+    const j = ajoutJours(semaine, i);
+    const liste = cours.filter((c) => c.date === j).sort(triCours);
+    if (!liste.length && i >= 5 && j !== auj) continue; // on masque samedi/dimanche s'ils sont vides
+    html += `<div class="jour ${j === auj ? 'aujourdhui' : ''}"><div class="jour-titre"><span>${Maj(dateLongue(j))}${j === auj ? ' (aujourd\'hui)' : ''}</span><button onclick="aller('#/cours/nouveau/${j}')" aria-label="Ajouter un cours ce jour">＋</button></div>
+      ${liste.length ? liste.map((c) => ligneCours(c)).join('') : '<div class="cours"><div class="cours-info vide">Aucun cours</div></div>'}</div>`;
+  }
+  return html;
+});
+function onglets(actif, aPayer) {
+  return `<div class="onglets"><button class="onglet ${actif === 'semaine' ? 'actif' : ''}" onclick="aller('#/agenda')">📅 Semaine</button>
+  <button class="onglet ${actif === 'payer' ? 'actif' : ''}" onclick="aller('#/agenda/payer')">💶 À payer${aPayer ? `<span class="pastille">${aPayer}</span>` : ''}</button></div>`;
+}
+window.changerSemaine = (n) => { semaine = n === 0 ? lundiDe(aujourdhui()) : ajoutJours(semaine, n); rendre(); };
+
+route(/^#\/agenda\/payer$/, () => {
+  const liste = cours.filter((c) => !c.paye && estPasse(c)).sort(triCours);
+  let html = barre('Cours à payer', '#/agenda') + onglets('payer', liste.length);
+  if (!liste.length) return html + '<div class="carte"><p class="vide">🎉 Tous les cours passés sont payés !</p></div>';
+  const parEleve = {};
+  liste.forEach((c) => { (parEleve[c.eleve] = parEleve[c.eleve] || []).push(c); });
+  const total = liste.reduce((s, c) => s + (Number(c.prix) || 0), 0);
+  if (total) html += `<div class="total-du">Total à recevoir : ${eur(total)}</div>`;
+  html += '<p class="sous" style="margin-top:12px">Appuie sur 💶 quand un cours est payé.</p>';
+  Object.keys(parEleve).sort().forEach((e) => {
+    const l = parEleve[e]; const s = l.reduce((x, c) => x + (Number(c.prix) || 0), 0);
+    html += `<div class="jour"><div class="jour-titre"><span>${esc(e)} — ${l.length} cours${s ? ' · ' + eur(s) : ''}</span></div>${l.map((c) => ligneCours(c, true)).join('')}</div>`;
+  });
+  return html;
+});
+
+// --- Formulaire de cours ---
+function eleves() {
+  const m = {};
+  cours.slice().sort(triCours).forEach((c) => { m[c.eleve] = c; });
+  return m; // dernier cours de chaque élève
+}
+let brouillon = null;
+route(/^#\/cours\/nouveau(?:\/(\d{4}-\d\d-\d\d))?$/, (date) => {
+  brouillon = { id: null, eleve: '', date: date || aujourdhui(), heure: '17:00', duree: 60, lieu: '', matiere: 'Maths', prix: '', notes: '', repeter: 0 };
+  return formulaireCours('Nouveau cours');
+});
+route(/^#\/cours\/([a-z0-9]+)\/modifier$/, (id) => {
+  const c = cours.find((x) => x.id === id); if (!c) return aller('#/agenda');
+  brouillon = { ...c, repeter: 0 };
+  return formulaireCours('Modifier le cours', `#/cours/${id}`);
+});
+function formulaireCours(titre, ret = '#/agenda') {
+  const b = brouillon; const el = eleves();
+  const duree = [[45, '45 min'], [60, '1 h'], [90, '1 h 30'], [120, '2 h']];
+  ensuite(() => {
+    $('#f-eleve').addEventListener('change', (e) => {
+      const d = el[e.target.value]; if (!d || brouillon.id) return;
+      if (!$('#f-lieu').value) $('#f-lieu').value = d.lieu || '';
+      if (!$('#f-prix').value && d.prix) $('#f-prix').value = d.prix;
+      if (d.matiere) choisir('matiere', d.matiere);
+      if (d.duree) choisir('duree', d.duree);
+    });
+  });
+  return barre(titre, ret) + `<div class="carte">
+    <label class="champ">👤 Élève<input id="f-eleve" list="liste-eleves" value="${esc(b.eleve)}" placeholder="Prénom et nom" autocomplete="off"></label>
+    <datalist id="liste-eleves">${Object.keys(el).map((e) => `<option value="${esc(e)}">`).join('')}</datalist>
+    <div class="rangee">
+      <label class="champ">📅 Jour<input id="f-date" type="date" value="${b.date}"></label>
+      <label class="champ">🕐 Heure<input id="f-heure" type="time" value="${b.heure}" step="300"></label>
+    </div>
+    <div class="champ">⏱️ Durée<div class="choix" data-champ="duree">${duree.map(([v, t]) => `<button type="button" class="${b.duree == v ? 'actif' : ''}" data-v="${v}" onclick="choisir('duree', ${v})">${t}</button>`).join('')}</div></div>
+    <div class="champ">📚 Matière<div class="choix" data-champ="matiere">${['Maths', 'Physique', 'Maths + Physique'].map((m) => `<button type="button" class="${b.matiere === m ? 'actif' : ''}" data-v="${m}" onclick="choisir('matiere', '${m}')">${m}</button>`).join('')}</div></div>
+    <label class="champ">📍 Lieu (adresse)<input id="f-lieu" value="${esc(b.lieu)}" placeholder="Adresse de l'élève"></label>
+    <label class="champ">💶 Prix du cours (€) <span class="aide">Facultatif — pour calculer ce qu'on te doit</span><input id="f-prix" type="number" inputmode="decimal" min="0" step="1" value="${esc(b.prix)}"></label>
+    <label class="champ">📝 Notes<textarea id="f-notes" placeholder="Chapitre à revoir, contrôle à venir…">${esc(b.notes)}</textarea></label>
+    ${b.id ? '' : `<div class="champ">🔁 Ce cours revient chaque semaine ?<div class="choix" data-champ="repeter">${[[0, 'Non, une seule fois'], [10, '10 semaines'], [-1, "Jusqu'à fin juin"]].map(([v, t]) => `<button type="button" class="${b.repeter == v ? 'actif' : ''}" data-v="${v}" onclick="choisir('repeter', ${v})">${t}</button>`).join('')}</div></div>`}
+  </div>
+  <button class="btn vert" onclick="enregistrerCours()">✅ Enregistrer</button>`;
+}
+window.choisir = (champ, v) => {
+  brouillon[champ] = v;
+  document.querySelectorAll(`.choix[data-champ="${champ}"] button`).forEach((b) => b.classList.toggle('actif', b.dataset.v == v));
+};
+window.enregistrerCours = () => {
+  const b = brouillon;
+  b.eleve = $('#f-eleve').value.trim(); b.date = $('#f-date').value; b.heure = $('#f-heure').value || '17:00';
+  b.lieu = $('#f-lieu').value.trim(); b.prix = $('#f-prix').value; b.notes = $('#f-notes').value.trim();
+  if (!b.eleve) { toast("✋ Écris le nom de l'élève"); $('#f-eleve').focus(); return; }
+  if (!b.date) { toast('✋ Choisis le jour'); return; }
+  const { repeter, ...donnees } = b;
+  if (b.id) {
+    const i = cours.findIndex((c) => c.id === b.id); cours[i] = { ...cours[i], ...donnees };
+    sauver(); toast('✅ Cours modifié'); semaine = lundiDe(b.date); aller('#/agenda'); return;
+  }
+  let n = 1;
+  if (repeter > 0) n = repeter;
+  if (repeter === -1) { const d = parseIso(b.date); const fin = new Date(d.getMonth() >= 6 ? d.getFullYear() + 1 : d.getFullYear(), 5, 30); n = Math.max(1, Math.floor((fin - d) / (7 * 864e5)) + 1); }
+  const serie = n > 1 ? uid() : null;
+  for (let k = 0; k < n; k++) cours.push({ ...donnees, id: uid(), date: ajoutJours(b.date, 7 * k), paye: false, serie });
+  sauver(); toast(n > 1 ? `✅ ${n} cours ajoutés` : '✅ Cours ajouté'); semaine = lundiDe(b.date); aller('#/agenda');
+};
+
+route(/^#\/cours\/([a-z0-9]+)$/, (id) => {
+  const c = cours.find((x) => x.id === id); if (!c) { aller('#/agenda'); return ''; }
+  const carte = c.lieu ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.lieu)}` : null;
+  return barre('Le cours', '#/agenda') + `<div class="carte">
+    <h2>${esc(c.eleve)}</h2>
+    <p>📅 <b>${Maj(dateLongue(c.date))}</b><br>🕐 ${hTxt(c.heure)} – ${hTxt(heureFin(c.heure, c.duree))}<br>📚 ${esc(c.matiere || '')}
+    ${c.lieu ? `<br>📍 ${esc(c.lieu)}` : ''}${c.prix ? `<br>💶 ${eur(Number(c.prix))}` : ''}</p>
+    ${c.notes ? `<p>📝 ${esc(c.notes).replace(/\n/g, '<br>')}</p>` : ''}
+    <p><b>${c.paye ? '✅ Payé' : estPasse(c) ? '⏳ Pas encore payé' : ''}</b></p>
+  </div>
+  <div class="pile">
+    <button class="btn ${c.paye ? '' : 'orange'}" onclick="basculerPaye('${c.id}')">💶 ${c.paye ? 'Marquer « pas payé »' : 'Marquer payé'}</button>
+    ${carte ? `<a class="btn" href="${carte}" target="_blank" rel="noopener" style="text-decoration:none">🗺️ Voir l'adresse sur la carte</a>` : ''}
+    <button class="btn" onclick="aller('#/cours/${c.id}/modifier')">✏️ Modifier</button>
+    <button class="btn" onclick="dupliquer('${c.id}')">📋 Même cours la semaine suivante</button>
+    <button class="btn rouge" onclick="supprimerCours('${c.id}')">🗑️ Supprimer</button>
+  </div>`;
+});
+window.dupliquer = (id) => {
+  const c = cours.find((x) => x.id === id);
+  const n = { ...c, id: uid(), date: ajoutJours(c.date, 7), paye: false, serie: null };
+  cours.push(n); sauver(); toast('✅ Ajouté le ' + dateLongue(n.date)); semaine = lundiDe(n.date); aller('#/agenda');
+};
+window.supprimerCours = async (id) => {
+  const c = cours.find((x) => x.id === id);
+  const suivants = c.serie ? cours.filter((x) => x.serie === c.serie && x.date >= c.date) : [c];
+  const boutons = [{ texte: 'Supprimer ce cours seulement', val: 'un', coul: 'rouge' }];
+  if (suivants.length > 1) boutons.push({ texte: `Supprimer aussi les ${suivants.length - 1} suivants`, val: 'tous', coul: 'rouge' });
+  boutons.push({ texte: 'Annuler', val: null });
+  const r = await demander(`Supprimer le cours de <b>${esc(c.eleve)}</b> du ${dateLongue(c.date)} ?`, boutons);
+  if (!r) return;
+  const ids = new Set(r === 'tous' ? suivants.map((x) => x.id) : [id]);
+  cours = cours.filter((x) => !ids.has(x.id)); sauver(); toast('🗑️ Supprimé'); aller('#/agenda');
+};
+
+// ================= EXERCICES =================
+route(/^#\/exos$/, () => barre('Exercices') + `<p class="sous" style="text-align:center">Choisis la matière</p>
+  <div class="rangee">${Object.entries(MATIERES).map(([k, m]) => `<button class="btn ${m.coul} matiere-btn" onclick="aller('#/exos/${k}')"><span class="ico">${m.ico}</span>${m.nom}</button>`).join('')}</div>
+  <div class="petitsboutons"><button class="btn" onclick="aller('#/favoris')">⭐ Exercices gardés</button><button class="btn" onclick="aller('#/feuille')">📄 Ma feuille${feuille.length ? ' (' + feuille.length + ')' : ''}</button></div>`);
+
+route(/^#\/exos\/(maths|physique)$/, (mat) => {
+  const niv = NIVEAUX.filter((n) => EXOS.some((e) => e.matiere === mat && e.niveaux.includes(n)));
+  return barre(MATIERES[mat].nom, '#/exos') + `<p class="sous" style="text-align:center">Choisis le niveau</p>
+  <div class="grille">${niv.map((n) => `<button class="btn ${MATIERES[mat].coul}" onclick="aller('#/exos/${mat}/${n}')">${NOM_NIVEAU[n]}</button>`).join('')}</div>`;
+});
+
+route(/^#\/exos\/(maths|physique)\/([^/]+)$/, (mat, niv) => {
+  const liste = EXOS.filter((e) => e.matiere === mat && e.niveaux.includes(niv));
+  const chap = {};
+  liste.forEach((e) => { (chap[e.chapitre] = chap[e.chapitre] || []).push(e); });
+  return barre(`${MATIERES[mat].nom} · ${NOM_NIVEAU[niv]}`, `#/exos/${mat}`) + `<p class="sous" style="text-align:center">Choisis un exercice. Les nombres changent à chaque fois !</p>` +
+    Object.keys(chap).map((c) => `<div class="chap">${c}</div><div class="pile">${chap[c].map((e) => `<button class="btn exo-choix" onclick="nouvelExo('${e.id}', '${niv}')">📝 ${e.titre}</button>`).join('')}</div>`).join('');
+});
+
+// Exercice courant
+let courant = null; // {id, niv, data, mode, corrige}
+function generer(id, niv) {
+  const def = EXOS.find((e) => e.id === id);
+  let data, essais = 0;
+  while (!data && essais++ < 20) { try { data = def.gen(); } catch (err) { console.error(err); } }
+  if (data) { data = { contexte: moins(data.contexte), question: moins(data.question), reponse: moins(data.reponse), etapes: data.etapes.map((e) => ({ q: moins(e.q), r: moins(e.r) })) }; }
+  return { id, niv, matiere: def.matiere, chapitre: def.chapitre, titre: def.titre, data, mode: 'guide', corrige: false, cle: uid() };
+}
+window.nouvelExo = (id, niv) => { courant = generer(id, niv); aller('#/exo'); };
+
+function htmlEnonce(x, avecNiveau = true) {
+  const d = x.data;
+  const corps = x.mode === 'ouvert'
+    ? `<p>${d.contexte}</p><div class="question-ouverte">${d.question}</div>`
+    : `<p>${d.contexte}</p><ol>${d.etapes.map((e) => `<li>${e.q}</li>`).join('')}</ol>`;
+  return `${avecNiveau ? `<span class="niv">${MATIERES[x.matiere].nom} · ${NOM_NIVEAU[x.niv] || x.niv} · ${x.chapitre}</span>` : ''}<h2>${x.titre}</h2>${corps}`;
+}
+function htmlCorrige(x) {
+  const d = x.data;
+  return `<h2>✅ Corrigé</h2><ol>${d.etapes.map((e) => `<li><div class="q">${e.q}</div><div class="r">${e.r}</div></li>`).join('')}</ol><div class="reponse-finale">👉 ${d.reponse}</div>`;
+}
+
+route(/^#\/exo$/, () => {
+  if (!courant) { aller('#/exos'); return ''; }
+  const x = courant;
+  const dansFeuille = feuille.some((f) => f.cle === x.cle); const garde = favoris.some((f) => f.cle === x.cle);
+  document.body.classList.add('avec-actions');
+  ensuite(() => {
+    $('#actions').innerHTML = `<div class="barre-actions"><div class="inner">
+      <button class="btn bleu" onclick="autreExo()"><span class="e">🔄</span>Un autre</button>
+      <button class="btn" onclick="garderExo()"><span class="e">${garde ? '⭐' : '☆'}</span>${garde ? 'Gardé' : 'Garder'}</button>
+      <button class="btn" onclick="ajouterFeuille()"><span class="e">📄</span>${dansFeuille ? 'Dans la feuille' : 'Ajouter à la feuille'}</button>
+      <button class="btn" onclick="imprimerExo()"><span class="e">🖨️</span>Imprimer</button>
+    </div></div>`;
+  });
+  return barre('Exercice', `#/exos/${x.matiere}/${x.niv}`) + `
+  <div class="bascule">
+    <button class="${x.mode === 'guide' ? 'actif' : ''}" onclick="changerMode('guide')">🪜 Guidé (plein de questions)</button>
+    <button class="${x.mode === 'ouvert' ? 'actif' : ''}" onclick="changerMode('ouvert')">💡 Ouvert (une question)</button>
+  </div>
+  <div class="carte enonce">${htmlEnonce(x)}</div>
+  ${x.corrige ? `<div class="carte enonce corrige" id="corrige">${htmlCorrige(x)}</div><button class="btn leger" onclick="voirCorrige(false)">🙈 Cacher le corrigé</button>` : `<button class="btn vert" onclick="voirCorrige(true)">✅ Voir le corrigé</button>`}`;
+});
+window.changerMode = (m) => { courant.mode = m; rendre(); };
+window.voirCorrige = (v) => { courant.corrige = v; const y = window.scrollY; rendre(); if (v) setTimeout(() => $('#corrige').scrollIntoView({ behavior: 'smooth' }), 50); else window.scrollTo(0, y); };
+window.autreExo = () => { const m = courant.mode; courant = generer(courant.id, courant.niv); courant.mode = m; rendre(); toast('🔄 Nouvel exercice'); };
+window.garderExo = () => {
+  const i = favoris.findIndex((f) => f.cle === courant.cle);
+  if (i >= 0) { favoris.splice(i, 1); toast('Retiré des exercices gardés'); } else { favoris.unshift({ ...courant, corrige: false, le: aujourdhui() }); toast('⭐ Exercice gardé'); }
+  sauver(); rendre();
+};
+window.ajouterFeuille = () => {
+  if (feuille.some((f) => f.cle === courant.cle)) { aller('#/feuille'); return; }
+  feuille.push({ ...courant, corrige: false }); sauver(); toast(`📄 Ajouté à la feuille (${feuille.length} exercice${feuille.length > 1 ? 's' : ''})`); rendre();
+};
+
+// --- Impression ---
+async function choixImpression() {
+  return demander('Que veux-tu imprimer ?', [
+    { texte: '📝 Seulement l’énoncé', val: 'enonce', coul: 'bleu' },
+    { texte: '📝 + ✅ Énoncé et corrigé', val: 'tout', coul: 'bleu' },
+    { texte: 'Annuler', val: null },
+  ]);
+}
+function imprimer(liste, quoi, titre) {
+  const ent = `<h1>${titre}</h1><div class="entete">Nom : ………………………………… &nbsp;&nbsp; Date : ……………………</div>`;
+  let h = ent + liste.map((x, i) => `<div class="feuille-exo">${htmlEnonce(x, false).replace('<h2>', `<h2>Exercice ${i + 1} — `)}</div>`).join('');
+  if (quoi === 'tout') h += `<div class="saut"><h1>Corrigés</h1>${liste.map((x, i) => `<div class="feuille-exo corrige">${htmlCorrige(x).replace('✅ Corrigé', `Corrigé de l'exercice ${i + 1}`)}</div>`).join('')}</div>`;
+  $('#impression').innerHTML = h;
+  setTimeout(() => window.print(), 100);
+}
+window.imprimerExo = async () => { const q = await choixImpression(); if (q) imprimer([courant], q, `${MATIERES[courant.matiere].nom} — ${courant.chapitre}`); };
+
+// --- Feuille d'exercices ---
+route(/^#\/feuille$/, () => {
+  let h = barre('Ma feuille d’exercices') + `<p class="sous">Ajoute des exercices avec le bouton « 📄 Ajouter à la feuille », puis imprime-les tous ensemble.</p>`;
+  if (!feuille.length) return h + `<div class="carte"><p class="vide">La feuille est vide pour l’instant.</p></div><button class="btn bleu" onclick="aller('#/exos')">📝 Choisir des exercices</button>`;
+  h += feuille.map((x, i) => `<div class="carte"><div class="rangee" style="align-items:center"><div style="flex:3"><b>Exercice ${i + 1} — ${x.titre}</b><br><span class="sous">${MATIERES[x.matiere].nom} · ${NOM_NIVEAU[x.niv] || x.niv} · ${x.mode === 'ouvert' ? 'ouvert' : 'guidé'}</span></div>
+    <div style="flex:2" class="rangee"><button class="btn petit" onclick="ouvrirDe('feuille', ${i})">👀 Voir</button><button class="btn petit" onclick="retirerFeuille(${i})">✖ Retirer</button></div></div></div>`).join('');
+  h += `<div class="pile"><button class="btn bleu" onclick="imprimerFeuille()">🖨️ Imprimer la feuille</button><button class="btn leger" onclick="viderFeuille()">🗑️ Vider la feuille</button></div>`;
+  return h;
+});
+window.retirerFeuille = (i) => { feuille.splice(i, 1); sauver(); rendre(); };
+window.viderFeuille = async () => { if (await demander('Vider toute la feuille ?', [{ texte: 'Oui, vider', val: true, coul: 'rouge' }, { texte: 'Annuler', val: false }])) { feuille = []; sauver(); rendre(); } };
+window.imprimerFeuille = async () => { const q = await choixImpression(); if (q) imprimer(feuille, q, 'Exercices'); };
+window.ouvrirDe = (ou, i) => { const src = ou === 'feuille' ? feuille : favoris; courant = { ...src[i], corrige: false }; aller('#/exo'); };
+
+// --- Exercices gardés ---
+route(/^#\/favoris$/, () => {
+  let h = barre('Exercices gardés');
+  if (!favoris.length) return h + `<div class="carte"><p class="vide">Aucun exercice gardé. Appuie sur « ☆ Garder » sous un exercice pour le retrouver ici.</p></div>`;
+  return h + favoris.map((x, i) => `<div class="carte"><div class="rangee" style="align-items:center"><div style="flex:3"><b>⭐ ${x.titre}</b><br><span class="sous">${MATIERES[x.matiere].nom} · ${NOM_NIVEAU[x.niv] || x.niv} · ${x.chapitre}</span></div>
+    <div style="flex:2" class="rangee"><button class="btn petit bleu" onclick="ouvrirDe('favoris', ${i})">👀 Ouvrir</button><button class="btn petit" onclick="retirerFavori(${i})">✖</button></div></div></div>`).join('');
+});
+window.retirerFavori = async (i) => { if (await demander('Retirer cet exercice des exercices gardés ?', [{ texte: 'Oui, retirer', val: true, coul: 'rouge' }, { texte: 'Annuler', val: false }])) { favoris.splice(i, 1); sauver(); rendre(); } };
+
+// ================= RÉGLAGES =================
+route(/^#\/reglages$/, () => barre('Réglages') + `<div class="carte">
+  <div class="champ">🔠 Taille du texte<div class="choix">${[['normal', 'Normal'], ['grand', 'Grand'], ['tres-grand', 'Très grand']].map(([v, t]) => `<button class="${reglages.taille === v ? 'actif' : ''}" onclick="taille('${v}')">${t}</button>`).join('')}</div></div>
+  <label class="champ">👋 Mon prénom (affiché sur l'accueil)<input id="r-nom" value="${esc(reglages.nom)}" onchange="reglages.nom=this.value.trim()||'Papa'; sauver(); toast('✅ Enregistré')"></label>
+  </div>
+  <div class="carte"><h2>💾 Sauvegarde</h2><p class="sous">Pour ne rien perdre (changement de tablette…), garde de temps en temps une copie de ton agenda.</p>
+  <div class="pile"><button class="btn" onclick="exporter()">💾 Faire une copie de sauvegarde</button>
+  <label class="btn" style="cursor:pointer">📂 Remettre une sauvegarde<input type="file" accept=".json,application/json" style="display:none" onchange="importer(this.files[0])"></label></div></div>
+  <div class="carte"><p class="sous">Appli faite avec ❤️ pour Noël 2026.<br>${EXOS.length} modèles d'exercices.</p></div>`);
+window.taille = (v) => { reglages.taille = v; sauver(); appliquerTaille(); rendre(); };
+function appliquerTaille() { document.documentElement.className = reglages.taille === 'normal' ? '' : reglages.taille; }
+window.exporter = () => {
+  const blob = new Blob([JSON.stringify({ cours, favoris, feuille, reglages, version: 1 }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `sauvegarde-agenda-${aujourdhui()}.json`; a.click();
+  toast('💾 Copie enregistrée dans « Téléchargements »');
+};
+window.importer = async (f) => {
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.cours)) throw new Error();
+    if (!(await demander(`Remplacer l'agenda actuel par cette sauvegarde (${d.cours.length} cours) ?`, [{ texte: 'Oui, remplacer', val: true, coul: 'orange' }, { texte: 'Annuler', val: false }]))) return;
+    cours = d.cours; favoris = d.favoris || []; feuille = d.feuille || []; reglages = { ...reglages, ...(d.reglages || {}) }; sauver(); appliquerTaille(); toast('✅ Sauvegarde remise'); aller('#/');
+  } catch { toast('❌ Ce fichier n’est pas une sauvegarde valide'); }
+};
+
+// ================= DÉMARRAGE =================
+appliquerTaille();
+window.sauver = sauver; window.reglages = reglages; window.toast = toast;
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+rendre();
+if (typeof demarrerAccueil === 'function') demarrerAccueil();
