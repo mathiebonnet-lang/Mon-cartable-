@@ -1,31 +1,34 @@
 // ================= CADEAU + TUTO =================
-const PERSO_SVG = `<svg viewBox="0 0 130 170" xmlns="http://www.w3.org/2000/svg" aria-label="Mathilda">
+const BRAS_TUTO = `  <circle fill="#b07a52" cx="34" cy="164" r="7"/>
+  <path d="M42 122 Q30 140 34 156" stroke="#6b7340" stroke-width="19" stroke-linecap="round" fill="none"/>
+  <g class="perso-bras"><circle fill="#b07a52" cx="110" cy="84" r="7.5"/><path d="M88 122 Q104 110 108 95" stroke="#6b7340" stroke-width="19" stroke-linecap="round" fill="none"/></g>
+`;
+// bras grands ouverts pour la fête des pères
+const BRAS_FETE = `  <g class="perso-fete-bg"><circle fill="#b07a52" cx="34" cy="164" r="7"/><path d="M42 122 Q30 140 34 156" stroke="#6b7340" stroke-width="19" stroke-linecap="round" fill="none"/></g>
+  <g class="perso-fete-bd"><circle fill="#b07a52" cx="96" cy="164" r="7"/><path d="M88 122 Q100 140 96 156" stroke="#6b7340" stroke-width="19" stroke-linecap="round" fill="none"/></g>
+`;
+const persoSVG = (bras) => `<svg viewBox="0 0 130 170" xmlns="http://www.w3.org/2000/svg" aria-label="Mathilda">
  <g class="perso-corps">
-  <!-- bras qui fait coucou -->
-  <g class="perso-bras"><path d="M98 112 Q114 96 116 78" stroke="#b07a52" stroke-width="11" stroke-linecap="round" fill="none"/><circle cx="116" cy="74" r="8" fill="#b07a52"/></g>
-  <!-- corps : pull de Noël -->
-  <path d="M30 170 Q30 112 65 106 Q100 112 100 170 Z" fill="#c62828"/>
-  <path d="M40 140 h50" stroke="#fff" stroke-width="4" stroke-dasharray="6 5"/>
-  <path d="M32 118 Q20 140 26 160" stroke="#b07a52" stroke-width="11" stroke-linecap="round" fill="none"/>
-  <!-- cou -->
-  <rect x="57" y="92" width="16" height="16" rx="6" fill="#a06d47"/>
-  <!-- chignon -->
-  <circle cx="65" cy="16" r="15" fill="#2b1a12"/>
+  <!-- corps : pull vert kaki à rayures blanches -->
+  <clipPath id="pull-b"><path d="M38 170 Q38 116 65 112 Q92 116 92 170 Z"/></clipPath>
+  <path d="M38 170 Q38 116 65 112 Q92 116 92 170 Z" fill="#6b7340"/>
+  <g clip-path="url(#pull-b)" fill="#fff"><rect x="30" y="132" width="70" height="5"/><rect x="30" y="146" width="70" height="5"/><rect x="30" y="160" width="70" height="5"/></g>
+${bras}  <!-- chignon + chouchou -->
+  <circle cx="65" cy="15" r="16" fill="#2b1a12"/>
+  <ellipse cx="65" cy="30" rx="12" ry="4.5" fill="#c62828"/>
   <!-- tête -->
-  <ellipse cx="65" cy="64" rx="31" ry="34" fill="#b07a52"/>
-  <!-- cheveux tirés -->
-  <path d="M34 60 Q34 28 65 28 Q96 28 96 60 Q90 42 65 40 Q40 42 34 60 Z" fill="#2b1a12"/>
-  <!-- oreilles -->
-  <circle cx="34" cy="68" r="6" fill="#a06d47"/><circle cx="96" cy="68" r="6" fill="#a06d47"/>
+  <circle cx="65" cy="70" r="40" fill="#b07a52"/>
+  <path d="M25 66 Q25 32 65 32 Q105 32 105 66 Q98 46 65 46 Q32 46 25 66 Z" fill="#2b1a12"/>
+  <path d="M33 52 Q28 62 31 72" stroke="#2b1a12" stroke-width="3" stroke-linecap="round" fill="none"/>
   <!-- yeux -->
-  <g class="perso-yeux"><ellipse cx="53" cy="63" rx="5" ry="6" fill="#3b2314"/><ellipse cx="77" cy="63" rx="5" ry="6" fill="#3b2314"/>
-   <circle cx="55" cy="61" r="1.6" fill="#fff"/><circle cx="79" cy="61" r="1.6" fill="#fff"/></g>
+  <g class="perso-yeux"><circle cx="51" cy="70" r="6" fill="#3b2314"/><circle cx="79" cy="70" r="6" fill="#3b2314"/><circle cx="53" cy="68" r="2" fill="#fff"/><circle cx="81" cy="68" r="2" fill="#fff"/></g>
   <!-- joues -->
-  <circle cx="45" cy="76" r="5" fill="#d9826b" opacity=".55"/><circle cx="85" cy="76" r="5" fill="#d9826b" opacity=".55"/>
+  <circle cx="41" cy="84" r="6" fill="#d9826b" opacity=".55"/><circle cx="89" cy="84" r="6" fill="#d9826b" opacity=".55"/>
   <!-- bouche -->
-  <path class="perso-bouche" d="M55 80 Q65 90 75 80 Z" fill="#7a2a1f"/>
+  <path class="perso-bouche" d="M57 86 Q65 96 73 86" stroke="#7a2a1f" stroke-width="3.5" stroke-linecap="round" fill="none"/>
  </g>
 </svg>`;
+const PERSO_SVG = persoSVG(BRAS_TUTO);
 
 const estInstallee = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let invitInstall = null;
@@ -33,8 +36,30 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); invi
 window.addEventListener('appinstalled', () => { reglages.installee = true; sauver(); });
 
 function demarrerAccueil() {
+  if (estFeteDesPeres() && reglages.feteVue !== dateDuJour()) return animFete();
   if (!estInstallee() && !sessionStorage.getItem('prof.web') && !reglages.installee) return ecranCadeau();
   if (!reglages.tutoVu) setTimeout(lancerTuto, 400);
+}
+
+// ---------- Fête des pères (3e dimanche de juin) ----------
+const dateDuJour = (d = new Date()) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+function estFeteDesPeres(d = new Date()) {
+  if (/[?&]fete\b/.test(location.search)) return true; // pour tester : ajouter ?fete à l'adresse
+  const premier = new Date(d.getFullYear(), 5, 1).getDay();
+  const jour = 1 + (7 - premier) % 7 + 14;
+  return d.getMonth() === 5 && d.getDate() === jour;
+}
+function animFete() {
+  const e = document.createElement('div'); e.className = 'perso-fete';
+  const coeurs = Array.from({ length: 12 }, (_, i) => `<span style="--a:${i * 30}deg">${i % 2 ? '💛' : '❤️'}</span>`).join('');
+  e.innerHTML = `<div class="perso-fete-texte">Bonne fête<br>Papa&nbsp;!</div>
+    <div class="perso-fete-scene"><div class="perso-fete-coeurs">${coeurs}</div>${persoSVG(BRAS_FETE)}</div>
+    <button class="btn">Merci ma fille ❤️</button>`;
+  document.body.appendChild(e);
+  e.querySelector('button').onclick = () => {
+    reglages.feteVue = dateDuJour(); sauver(); e.remove();
+    if (!/[?&]fete\b/.test(location.search)) demarrerAccueil(); // la suite habituelle (cadeau ou tuto)
+  };
 }
 
 function ecranCadeau() {
@@ -52,7 +77,7 @@ function ecranCadeau() {
       invitInstall.prompt();
       const { outcome } = await invitInstall.userChoice; invitInstall = null;
       if (outcome === 'accepted') {
-        $('#aide-install').innerHTML = `<div class="carte" style="color:#1d2330"><b>🎉 C'est fait !</b><br>Ferme cette page. Sur l'écran d'accueil de ta tablette, appuie sur la nouvelle icône 🎁 « Mon cartable ».</div>`;
+        $('#aide-install').innerHTML = `<div class="carte" style="color:#1d2330"><b>🎉 C'est fait !</b><br>Ferme cette page. Sur l'écran d'accueil de ta tablette, appuie sur la nouvelle icône « Scholadom » (la petite maison avec le tableau).</div>`;
         return;
       }
     }

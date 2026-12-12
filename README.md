@@ -1,4 +1,4 @@
-# Mon cartable
+# Scholadom
 
 Application pour tablette (PWA installable, fonctionne hors ligne) :
 - **Agenda** des cours particuliers, avec suivi des paiements ;

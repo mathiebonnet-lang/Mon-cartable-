@@ -1,6 +1,6 @@
 :root {
   --bleu: #1d4f91; --bleu-clair: #e8f0fb; --vert: #1e7d4a; --vert-clair: #e3f5ea; --orange: #c25e00; --orange-clair: #fdf0e1;
-  --rouge: #b3261e; --gris: #5b6470; --fond: #f6f3ee; --carte: #ffffff; --texte: #1d2330; --ombre: 0 2px 8px rgba(0,0,0,.08);
+  --rouge: #b3261e; --gris: #5b6470; --fond: #f4ecdc; --carte: #ffffff; --texte: #1d2330; --ombre: 0 2px 8px rgba(0,0,0,.08);
   font-size: 20px;
 }
 html.grand { font-size: 23px; } html.tres-grand { font-size: 26px; }
@@ -119,9 +119,24 @@ table.mat td { padding: 2px 10px; text-align: center; }
 @keyframes coucou { 0%,100% { transform: rotate(0); } 25% { transform: rotate(-25deg); } 75% { transform: rotate(15deg); } }
 @keyframes parle { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(.4); } }
 .perso-corps { animation: rebond 2.2s ease-in-out infinite; transform-origin: center bottom; }
-.perso-yeux { animation: cligne 4s infinite; transform-origin: 65px 62px; transform-box: view-box; }
-.perso-bras { animation: coucou 1s ease-in-out infinite; transform-origin: 98px 112px; transform-box: view-box; }
-.perso-bouche.parle { animation: parle .3s ease-in-out infinite; transform-origin: 65px 80px; transform-box: view-box; }
+.perso-yeux { animation: cligne 4s infinite; transform-origin: 65px 70px; transform-box: view-box; }
+.perso-bras { animation: coucou 1s ease-in-out infinite; transform-origin: 90px 122px; transform-box: view-box; }
+.perso-bouche.parle { animation: parle .3s ease-in-out infinite; transform-origin: 65px 90px; transform-box: view-box; }
+
+/* Fête des pères */
+.perso-fete { position: fixed; inset: 0; z-index: 600; background: radial-gradient(circle at 50% 45%, #fff8e1, #ffd54f 70%, #ffb300); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; padding: 24px; text-align: center; }
+.perso-fete-scene { --t: min(80vw, 380px, 45vh); position: relative; width: var(--t); aspect-ratio: 1; display: flex; align-items: flex-end; justify-content: center; }
+.perso-fete-scene svg { width: 62%; height: auto; overflow: visible; }
+.perso-fete-bg { transform-origin: 42px 122px; transform-box: view-box; animation: fete-bg 1.4s .3s cubic-bezier(.3,1.4,.5,1) both; }
+.perso-fete-bd { transform-origin: 88px 122px; transform-box: view-box; animation: fete-bd 1.4s .3s cubic-bezier(.3,1.4,.5,1) both; }
+@keyframes fete-bg { from { transform: rotate(0); } to { transform: rotate(130deg); } }
+@keyframes fete-bd { from { transform: rotate(0); } to { transform: rotate(-130deg); } }
+.perso-fete-texte { margin-bottom: 8px; font-size: clamp(2rem, 9vw, 3.4rem); font-weight: 800; line-height: 1.05; color: #c62828; text-shadow: 0 3px 0 #fff; animation: fete-texte .8s 1.3s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes fete-texte { from { transform: scale(0) rotate(-8deg); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.perso-fete-coeurs span { position: absolute; left: 50%; top: 50%; font-size: 1.6rem; opacity: 0; animation: fete-coeur 1.2s calc(1.2s + var(--a) / 360deg * .4s) ease-out forwards; }
+@keyframes fete-coeur { 0% { transform: translate(-50%, -50%) rotate(var(--a)) translateY(0) rotate(calc(-1 * var(--a))); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(-50%, -50%) rotate(var(--a)) translateY(calc(var(--t) * -.5)) rotate(calc(-1 * var(--a))); opacity: .9; } }
+.perso-fete .btn { max-width: 380px; font-size: 1.3rem; min-height: 68px; animation: fete-texte .5s 2.2s both; }
+@media (prefers-reduced-motion: reduce) { .perso-fete * { animation-duration: 1ms !important; animation-delay: 0s !important; } }
 
 /* Écran cadeau */
 .cadeau-ecran { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }
@@ -144,3 +159,10 @@ table.mat td { padding: 2px 10px; text-align: center; }
   #impression .corrige { background: none; border-left: 3pt solid #888; padding-left: 8pt; }
   #impression .lignes { border-bottom: 1px dotted #aaa; height: 22pt; }
 }
+
+/* Page de chargement */
+.chargement { position: fixed; inset: 0; z-index: 600; background: #f4ecdc; display: flex; align-items: center; justify-content: center; transition: opacity .5s ease; }
+.chargement picture, .chargement img { width: 100%; height: 100%; }
+.chargement img { object-fit: contain; display: block; }
+.chargement.part { opacity: 0; }
+.logo-accueil { display: block; height: 64px; margin: 18px auto 0; }

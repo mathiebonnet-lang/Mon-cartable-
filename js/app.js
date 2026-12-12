@@ -74,6 +74,7 @@ route(/^#\/$/, () => {
   const prochains = cours.filter((c) => c.date > auj).sort(triCours).slice(0, 3);
   const aPayer = cours.filter((c) => !c.paye && estPasse(c)).length;
   return `
+  <img class="logo-accueil" src="images/scholadom-logo-sans-fond.svg" alt="Scholadom">
   <p class="salut">${salut} ${esc(reglages.nom)} ! 👋</p>
   <p class="sous">${Maj(dateLongue(auj))}</p>
   <div class="grosboutons">
@@ -390,7 +391,7 @@ route(/^#\/reglages$/, () => barre('Réglages') + `<div class="carte">
   <div class="carte"><h2>💾 Sauvegarde</h2><p class="sous">Pour ne rien perdre (changement de tablette…), garde de temps en temps une copie de ton agenda.</p>
   <div class="pile"><button class="btn" onclick="exporter()">💾 Faire une copie de sauvegarde</button>
   <label class="btn" style="cursor:pointer">📂 Remettre une sauvegarde<input type="file" accept=".json,application/json" style="display:none" onchange="importer(this.files[0])"></label></div></div>
-  <div class="carte"><p class="sous">Appli faite avec ❤️ pour Noël 2026.<br>${EXOS.length} modèles d'exercices.</p></div>`);
+  <div class="carte"><p class="sous">Scholadom — fait avec ❤️ par Mathilda pour Noël 2026.<br>${EXOS.length} modèles d'exercices.</p></div>`);
 window.taille = (v) => { reglages.taille = v; sauver(); appliquerTaille(); rendre(); };
 function appliquerTaille() { document.documentElement.className = reglages.taille === 'normal' ? '' : reglages.taille; }
 window.exporter = () => {
@@ -413,4 +414,21 @@ appliquerTaille();
 window.sauver = sauver; window.reglages = reglages; window.toast = toast;
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 rendre();
-if (typeof demarrerAccueil === 'function') demarrerAccueil();
+
+// Page de chargement : « Joyeux Noël Papa ! » à la toute première ouverture, puis logo du mois
+function ecranChargement(suite) {
+  const m = new Date().getMonth() + 1;
+  const noel = !reglages.premiereVue;
+  const nom = noel ? 'premiere-ouverture-noel' : m === 10 ? 'chargement-octobre' : m === 12 ? 'chargement-decembre' : 'chargement';
+  const e = document.createElement('div'); e.className = 'chargement';
+  e.innerHTML = `<picture><source media="(orientation: landscape)" srcset="images/${nom}-paysage.png"><img src="images/${nom}-portrait.png" alt="Scholadom"></picture>`;
+  document.body.appendChild(e);
+  let fini = false;
+  const fermer = () => { if (fini) return; fini = true; e.classList.add('part'); setTimeout(() => { e.remove(); suite(); }, 500); };
+  e.onclick = fermer;
+  if (noel) { reglages.premiereVue = true; sauver(); }
+  setTimeout(fermer, noel ? 4000 : 1800);
+}
+const vaAfficherCadeau = () => typeof estInstallee === 'function' && !estInstallee() && !sessionStorage.getItem('prof.web') && !reglages.installee;
+const lancer = () => { if (typeof demarrerAccueil === 'function') demarrerAccueil(); };
+if (vaAfficherCadeau() || /[?&]fete\b/.test(location.search)) lancer(); else ecranChargement(lancer);
