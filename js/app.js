@@ -18,6 +18,14 @@ let fiches = DB.get('eleves', null);
 const sauver = () => { DB.set('cours', cours); DB.set('favoris', favoris); DB.set('feuille', feuille); DB.set('reglages', reglages); DB.set('eleves', fiches); };
 // Première fois : on crée une fiche pour chaque élève déjà présent dans l'agenda
 if (!fiches) { fiches = []; cours.slice().sort((a, b) => (a.date + a.heure).localeCompare(b.date + b.heure)).forEach((c) => ficheDe(c.eleve, c)); }
+const CLASSES = ['6e', '5e', '4e', '3e', '2nde', '1re', 'Tle', 'Sup'];
+const FILIERES = { '1re': ['Générale', 'STI2D', 'STL', 'STMG', 'Pro', 'Autre'], Tle: ['Générale', 'STI2D', 'STL', 'STMG', 'Pro', 'Autre'], Sup: ['BTS', 'Prépa', 'BUT / IUT', 'Université', 'Autre'], '2nde': ['Générale', 'Pro'] };
+const NOM_CLASSE = { ...NOM_NIVEAU, '1re': '1re', Tle: 'Tle' };
+// « 1re STI2D », « Terminale Générale », « 3e »…
+const classeTxt = (f) => (f.classe ? [NOM_CLASSE[f.classe] || f.classe, f.filiere].filter(Boolean).join(' ') : '');
+// Niveau d'exercices conseillé pour l'élève
+const niveauExos = (f) => (f.filiere === 'STI2D' ? 'STI2D' : f.classe || '');
+fiches.forEach((f) => { if (f.classe === 'STI2D') { f.classe = ''; f.filiere = 'STI2D'; } });
 function ficheDe(nom, depuis) {
   let f = fiches.find((x) => x.nom.toLowerCase() === String(nom).trim().toLowerCase());
   if (!f && depuis) { f = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), nom: String(nom).trim(), classe: '', matiere: depuis.matiere || '', adresse: depuis.lieu || '', tel: '', tarif: depuis.prix || '', notes: '', exos: [] }; fiches.push(f); }
@@ -272,14 +280,14 @@ route(/^#\/agenda\/eleves$/, () => {
   h += `<div class="liste-eleves">${l.map((f) => {
     const p = prochainCours(f.nom); const nbExo = (f.exos || []).filter((x) => !x.fait).length;
     return `<button class="fiche-btn" onclick="aller('#/eleve/${f.id}')"><span class="initiale">${esc(f.nom.charAt(0).toUpperCase())}</span>
-      <span class="fb-txt"><b>${esc(f.nom)}</b><span>${[f.classe ? NOM_NIVEAU[f.classe] || f.classe : '', f.matiere].filter(Boolean).map(esc).join(' · ')}</span>
+      <span class="fb-txt"><b>${esc(f.nom)}</b><span>${[classeTxt(f), f.matiere].filter(Boolean).map(esc).join(' · ')}</span>
       ${p ? `<span class="prochain">Prochain cours : ${dateLongue(p.date)} à ${hTxt(p.heure)}</span>` : ''}</span>
       ${nbExo ? `<span class="pastille-exo" title="Exercices à refaire">📌 ${nbExo}</span>` : ''}</button>`;
   }).join('')}</div>`;
   return classeur('eleves', h);
 });
 
-route(/^#\/eleve\/([a-z0-9]+)$/, (id) => {
+route(/^#\/eleve\/(?!nouveau$)([a-z0-9]+)$/, (id) => {
   const f = fiches.find((x) => x.id === id); if (!f) { aller('#/agenda/eleves'); return ''; }
   const sesCours = cours.filter((c) => c.eleve === f.nom).sort(triCours);
   const avenir = sesCours.filter((c) => !estPasse(c)).slice(0, 3); const passes = sesCours.filter(estPasse).reverse().slice(0, 5);
@@ -291,12 +299,13 @@ route(/^#\/eleve\/([a-z0-9]+)$/, (id) => {
       <span>${MATIERES[x.matiere].nom} · ${esc(x.chapitre)} · mis de côté le ${dateLongue(x.le)}</span>${x.note ? `<span class="ee-note">« ${esc(x.note)} »</span>` : ''}</button>
       <div class="ee-actions">${x.fait ? `<button onclick="exoFait('${f.id}', ${i}, false)" aria-label="À refaire">↩️</button>` : `<button onclick="exoFait('${f.id}', ${i}, true)" aria-label="Réussi">✅</button>`}<button onclick="retirerExoEleve('${f.id}', ${i})" aria-label="Retirer">✖</button></div></div>`;
   const h = `<div class="fiche-tete"><span class="initiale grande">${esc(f.nom.charAt(0).toUpperCase())}</span><div><h2>${esc(f.nom)}</h2>
-      <div class="sous" style="margin:0">${[f.classe ? NOM_NIVEAU[f.classe] || f.classe : '', f.matiere].filter(Boolean).map(esc).join(' · ') || 'Classe non renseignée'}</div></div></div>
+      <div class="sous" style="margin:0">${[classeTxt(f), f.matiere].filter(Boolean).map(esc).join(' · ') || 'Classe non renseignée'}</div></div></div>
     <div class="infos-fiche">
       ${f.adresse ? `<div>📍 ${esc(f.adresse)}</div>` : ''}${f.tel ? `<div>📞 ${esc(f.tel)}</div>` : ''}${f.tarif ? `<div>🏷️ ${eur(Number(f.tarif))} le cours</div>` : ''}
       ${f.notes ? `<div class="notes-fiche">📝 ${esc(f.notes).replace(/\n/g, '<br>')}</div>` : ''}
     </div>
     <div class="rangee">${telLien ? `<a class="btn petit" href="${telLien}" style="text-decoration:none">📞 Appeler</a>` : ''}${carte ? `<a class="btn petit" href="${carte}" target="_blank" rel="noopener" style="text-decoration:none">🗺️ Itinéraire</a>` : ''}<button class="btn petit" onclick="aller('#/eleve/${f.id}/modifier')">✏️ Modifier</button></div>
+    ${niveauExos(f) ? `<button class="btn petit leger" style="margin-top:10px" onclick="aller('#/exos/${f.matiere === 'Physique' ? 'physique' : 'maths'}/${niveauExos(f)}')">📝 Exercices de son niveau (${esc(NOM_NIVEAU[niveauExos(f)])})</button>` : ''}
     <h3 class="sous-titre">📌 Exercices à refaire</h3>
     ${aRefaire.length ? aRefaire.map(ligneExo).join('') : `<p class="vide">Aucun pour l’instant. Sous un exercice, appuie sur « 👤 Élève » pour le mettre de côté ici.</p>`}
     ${refaits.length ? `<details class="refaits"><summary>Déjà refaits (${refaits.length})</summary>${refaits.map(ligneExo).join('')}</details>` : ''}
@@ -316,13 +325,14 @@ let pourEleve = null;
 window.nouveauCoursPour = (fid) => { pourEleve = fid; aller('#/cours/nouveau'); };
 
 let brouillonFiche = null;
-route(/^#\/eleve\/nouveau$/, () => { brouillonFiche = { id: null, nom: '', classe: '', matiere: 'Maths', adresse: '', tel: '', tarif: '', notes: '', exos: [] }; return formulaireFiche('Nouvel élève', '#/agenda/eleves'); });
+route(/^#\/eleve\/nouveau$/, () => { brouillonFiche = { id: null, nom: '', classe: '', filiere: '', matiere: 'Maths', adresse: '', tel: '', tarif: '', notes: '', exos: [] }; return formulaireFiche('Nouvel élève', '#/agenda/eleves'); });
 route(/^#\/eleve\/([a-z0-9]+)\/modifier$/, (id) => { const f = fiches.find((x) => x.id === id); if (!f) { aller('#/agenda/eleves'); return ''; } brouillonFiche = { ...f }; return formulaireFiche('Modifier la fiche', `#/eleve/${id}`); });
 function formulaireFiche(titre, ret) {
   const b = brouillonFiche;
   return barre(titre, ret) + `<div class="carte">
     <label class="champ">👤 Prénom et nom<input id="e-nom" value="${esc(b.nom)}" autocomplete="off"></label>
-    <div class="champ">🎒 Classe<div class="choix" data-champ="classe">${NIVEAUX.map((n) => `<button type="button" class="${b.classe === n ? 'actif' : ''}" data-v="${n}" onclick="choisirFiche('classe', '${n}')">${NOM_NIVEAU[n]}</button>`).join('')}</div></div>
+    <div class="champ">🎒 Classe<div class="choix" data-champ="classe">${CLASSES.map((n) => `<button type="button" class="${b.classe === n ? 'actif' : ''}" data-v="${n}" onclick="choisirFiche('classe', '${n}')">${NOM_NIVEAU[n]}</button>`).join('')}</div></div>
+    <div class="champ" id="zone-filiere" style="display:${FILIERES[b.classe] ? 'block' : 'none'}">🧭 Filière<div class="choix" data-champ="filiere">${(FILIERES[b.classe] || []).map((n) => `<button type="button" class="${b.filiere === n ? 'actif' : ''}" data-v="${n}" onclick="choisirFiche('filiere', '${n}')">${n}</button>`).join('')}</div></div>
     <div class="champ">📚 Matière<div class="choix" data-champ="matiere">${['Maths', 'Physique', 'Maths + Physique'].map((m) => `<button type="button" class="${b.matiere === m ? 'actif' : ''}" data-v="${m}" onclick="choisirFiche('matiere', '${m}')">${m}</button>`).join('')}</div></div>
     <label class="champ">📍 Adresse<input id="e-adresse" value="${esc(b.adresse)}"></label>
     <label class="champ">📞 Téléphone <span class="aide">De l’élève ou des parents</span><input id="e-tel" type="tel" value="${esc(b.tel)}"></label>
@@ -332,7 +342,16 @@ function formulaireFiche(titre, ret) {
   <button class="btn vert" onclick="enregistrerFiche()">✅ Enregistrer</button>
   ${b.id ? `<button class="btn rouge" style="margin-top:12px" onclick="supprimerFiche('${b.id}')">🗑️ Supprimer cette fiche</button>` : ''}`;
 }
-window.choisirFiche = (champ, v) => { brouillonFiche[champ] = brouillonFiche[champ] === v && champ === 'classe' ? '' : v; document.querySelectorAll(`.choix[data-champ="${champ}"] button`).forEach((b) => b.classList.toggle('actif', b.dataset.v === brouillonFiche[champ])); };
+window.choisirFiche = (champ, v) => {
+  const b = brouillonFiche;
+  b[champ] = b[champ] === v && champ !== 'matiere' ? '' : v;
+  if (champ === 'classe') { // la liste des filières dépend de la classe
+    const l = FILIERES[b.classe] || []; if (!l.includes(b.filiere)) b.filiere = '';
+    $('#zone-filiere').style.display = l.length ? 'block' : 'none';
+    $('.choix[data-champ="filiere"]').innerHTML = l.map((n) => `<button type="button" class="${b.filiere === n ? 'actif' : ''}" data-v="${n}" onclick="choisirFiche('filiere', '${n}')">${n}</button>`).join('');
+  }
+  document.querySelectorAll(`.choix[data-champ="${champ}"] button`).forEach((x) => x.classList.toggle('actif', x.dataset.v === b[champ]));
+};
 window.enregistrerFiche = () => {
   const b = brouillonFiche; const ancien = b.nom;
   Object.assign(b, { nom: $('#e-nom').value.trim(), adresse: $('#e-adresse').value.trim(), tel: $('#e-tel').value.trim(), tarif: $('#e-tarif').value, notes: $('#e-notes').value.trim() });
@@ -533,7 +552,7 @@ window.pourUnEleve = () => {
   const v = document.createElement('div'); v.className = 'voile';
   v.innerHTML = `<div class="fenetre"><p>📌 Mettre cet exercice de côté pour le refaire avec…</p>
     ${l.length ? `<label class="champ" style="margin-top:0">Petite note (facultatif)<input id="note-exo" placeholder="ex. : bloqué à la question 3"></label>
-    <div class="pile choix-eleves">${l.map((f) => `<button class="btn petit" data-id="${f.id}">${esc(f.nom)}${f.classe ? ' · ' + (NOM_NIVEAU[f.classe] || f.classe) : ''}</button>`).join('')}</div>` : '<p class="vide">Aucun élève pour l’instant : ajoute-en un dans l’organiseur.</p>'}
+    <div class="pile choix-eleves">${l.map((f) => `<button class="btn petit" data-id="${f.id}">${esc(f.nom)}${classeTxt(f) ? ' · ' + esc(classeTxt(f)) : ''}</button>`).join('')}</div>` : '<p class="vide">Aucun élève pour l’instant : ajoute-en un dans l’organiseur.</p>'}
     <button class="btn leger" data-id="">Annuler</button></div>`;
   v.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (e.target === v) return v.remove(); if (!b) return;
