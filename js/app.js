@@ -3,7 +3,9 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NIVEAUX = ['6e', '5e', '4e', '3e', '2nde', '1re', 'Tle', 'STI2D', 'Sup'];
 const NOM_NIVEAU = { '6e': '6e', '5e': '5e', '4e': '4e', '3e': '3e', '2nde': 'Seconde', '1re': 'Première', Tle: 'Terminale', STI2D: 'STI2D', Sup: 'Supérieur' };
-const MATIERES = { maths: { nom: 'Maths', ico: '📐', coul: 'bleu' }, physique: { nom: 'Physique-Chimie', ico: '⚗️', coul: 'vert' } };
+const ICONE_PI = `<svg viewBox="0 0 64 64" width="70" height="70" aria-hidden="true" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 20 Q14 14 22 14 H54"/><path d="M26 14 Q26 40 16 52"/><path d="M42 14 V46 Q42 52 48 52 Q53 52 55 47"/></svg>`;
+const ICONE_ATOME = `<svg viewBox="0 0 64 64" width="70" height="70" aria-hidden="true" fill="none" stroke="#fff" stroke-width="3"><ellipse cx="32" cy="32" rx="26" ry="10"/><ellipse cx="32" cy="32" rx="26" ry="10" transform="rotate(60 32 32)"/><ellipse cx="32" cy="32" rx="26" ry="10" transform="rotate(-60 32 32)"/><circle cx="32" cy="32" r="4" fill="#fff" stroke="none"/></svg>`;
+const MATIERES = { maths: { nom: 'Maths', ico: ICONE_PI, coul: 'encre-rouge' }, physique: { nom: 'Physique-Chimie', ico: ICONE_ATOME, coul: 'encre-bleue' } };
 
 // ---------- Stockage ----------
 const DB = {
