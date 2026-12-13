@@ -102,6 +102,9 @@ const ETAPES = [
   { route: '#/exo', demo: true, cible: '.bascule', texte: () => "Pour chaque exercice, tu choisis : <b>Guidé</b> (plein de petites questions) ou <b>Ouvert</b> (l'élève cherche le raisonnement tout seul)." },
   { route: '#/exo', cible: '.btn.vert', texte: () => "Le <b>corrigé</b> est caché ici, pour que l'élève ne puisse pas tricher 😉" },
   { route: '#/exo', cible: '.barre-actions', texte: () => "🔄 <b>Un autre</b> te donne le même exercice avec de nouveaux nombres. Avec 👤 <b>Élève</b>, tu le mets de côté dans la fiche d'un élève pour le refaire plus tard. Tu peux aussi le garder ⭐, le mettre dans une feuille 📄 ou l'imprimer 🖨️." },
+  { route: '#/', cible: '.petitsboutons .btn[onclick*="reglages"]', texte: () => "Ici, ce sont les <b>Réglages</b> : la taille du texte, ton prénom… et deux boutons utiles que j'ai rangés là pour qu'ils ne te gênent pas pendant tes cours." },
+  { route: '#/reglages', cible: '.carte:has(input[onchange^="proposerExo"])', texte: () => "Un exercice papier te plaît ? Prends-le en <b>photo</b> ici et envoie-le-moi : je l'ajouterai à l'appli, avec des nombres qui changent !" },
+  { route: '#/reglages', cible: '.carte:has(button[onclick^="exporter"])', texte: () => "Et ici, la <b>sauvegarde</b>. Tout est rangé dans ta tablette, alors envoie-toi une copie de temps en temps, par mail par exemple. Comme ça, tu ne perds rien !" },
   { route: '#/', cible: '.petitsboutons .btn:nth-child(3)', texte: () => "Si tu oublies quelque chose, appuie ici et je reviens tout t'expliquer.<br><br>Bons cours ! Je t'aime ❤️", bouton: 'Merci ma fille !' },
 ];
 
