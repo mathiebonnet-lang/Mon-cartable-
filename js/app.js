@@ -171,28 +171,66 @@ function classeur(actif, contenu, titre = 'Organiseur', ret = '#/') {
     <div class="page">${contenu}</div></div>`;
 }
 
-let semaine = null;
+let semaine = null, jourSel = null, moisSel = null;
+const vuePlanning = () => reglages.vuePlanning || 'semaine';
+function selecteurVue() {
+  const v = vuePlanning();
+  return `<div class="bascule vues">${[['jour', 'Jour'], ['semaine', 'Semaine'], ['mois', 'Mois']].map(([k, t]) => `<button class="${v === k ? 'actif' : ''}" onclick="changerVue('${k}')">${t}</button>`).join('')}</div>`;
+}
+window.changerVue = (v) => { reglages.vuePlanning = v; sauver(); rendre(); };
 route(/^#\/agenda$/, () => {
-  if (!semaine) semaine = lundiDe(aujourdhui());
-  const auj = aujourdhui(); const dim = ajoutJours(semaine, 6);
-  const dl = parseIso(semaine), dd = parseIso(dim);
-  let html = `<button class="btn vert" onclick="aller('#/cours/nouveau')">➕ Nouveau cours</button>
-  <div class="semaine-titre">Semaine du ${dl.getDate()} ${MOIS[dl.getMonth()]} au ${dd.getDate()} ${MOIS[dd.getMonth()]}</div>
-  <div class="nav-semaine">
-    <button class="btn" onclick="changerSemaine(-7)">◀ Avant</button>
-    ${semaine !== lundiDe(auj) ? `<button class="btn leger" onclick="changerSemaine(0)">Aujourd'hui</button>` : ''}
-    <button class="btn" onclick="changerSemaine(7)">Après ▶</button>
-  </div>`;
-  for (let i = 0; i < 7; i++) {
-    const j = ajoutJours(semaine, i);
-    const liste = cours.filter((c) => c.date === j).sort(triCours);
-    if (!liste.length && i >= 5 && j !== auj) continue; // samedi/dimanche masqués s'ils sont vides
-    html += `<div class="jour ${j === auj ? 'aujourdhui' : ''}"><div class="jour-titre"><span>${Maj(dateLongue(j))}${j === auj ? ' (aujourd\'hui)' : ''}</span><button onclick="aller('#/cours/nouveau/${j}')" aria-label="Ajouter un cours ce jour">＋</button></div>
-      ${liste.length ? liste.map((c) => ligneCours(c)).join('') : '<div class="cours"><div class="cours-info vide">Aucun cours</div></div>'}</div>`;
+  const v = vuePlanning(); const auj = aujourdhui();
+  let html = `<button class="btn vert" onclick="aller('#/cours/nouveau${v === 'jour' && jourSel ? '/' + jourSel : ''}')">➕ Nouveau cours</button>` + selecteurVue();
+  if (v === 'jour') {
+    if (!jourSel) jourSel = auj;
+    const liste = cours.filter((c) => c.date === jourSel).sort(triCours);
+    html += `<div class="semaine-titre">${Maj(dateLongue(jourSel))}${jourSel === auj ? ' (aujourd\'hui)' : ''}</div>
+    <div class="nav-semaine"><button class="btn" onclick="changerJour(-1)">◀ Veille</button>${jourSel !== auj ? `<button class="btn leger" onclick="changerJour(0)">Aujourd'hui</button>` : ''}<button class="btn" onclick="changerJour(1)">Lendemain ▶</button></div>`;
+    const hMin = Math.min(8, ...liste.map((c) => +c.heure.slice(0, 2))), hMax = Math.max(20, ...liste.map((c) => +heureFin(c.heure, c.duree).slice(0, 2)));
+    html += `<div class="jour journee">`;
+    for (let h = hMin; h <= hMax; h++) {
+      const ici = liste.filter((c) => +c.heure.slice(0, 2) === h);
+      const occupe = liste.some((c) => { const d = +c.heure.slice(0, 2) * 60 + +c.heure.slice(3); return d < h * 60 && d + c.duree > h * 60; });
+      html += `<div class="creneau ${occupe ? 'occupe' : ''}"><span class="heure">${h}h</span><div class="creneau-cours">${ici.map((c) => ligneCours(c)).join('') || (occupe ? '' : `<button class="libre" onclick="aller('#/cours/nouveau/${jourSel}')" aria-label="Ajouter un cours à ${h}h"></button>`)}</div></div>`;
+    }
+    html += `</div>`;
+  } else if (v === 'mois') {
+    if (!moisSel) moisSel = auj.slice(0, 7);
+    const [y, m] = moisSel.split('-').map(Number);
+    const premier = `${moisSel}-01`; const debut = lundiDe(premier);
+    html += `<div class="semaine-titre">${Maj(MOIS[m - 1])} ${y}</div>
+    <div class="nav-semaine"><button class="btn" onclick="changerMois(-1)">◀ Mois d'avant</button>${moisSel !== auj.slice(0, 7) ? `<button class="btn leger" onclick="changerMois(0)">Ce mois-ci</button>` : ''}<button class="btn" onclick="changerMois(1)">Mois d'après ▶</button></div>
+    <div class="mois"><div class="mois-entete">${['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'].map((d) => `<span>${d}</span>`).join('')}</div><div class="mois-grille">`;
+    for (let k = 0; k < 42; k++) {
+      const d = ajoutJours(debut, k); if (k >= 35 && !d.startsWith(moisSel)) break;
+      const l = cours.filter((c) => c.date === d).sort(triCours);
+      html += `<button class="case ${d.startsWith(moisSel) ? '' : 'hors'} ${d === auj ? 'auj' : ''}" onclick="voirJour('${d}')"><span class="num">${parseIso(d).getDate()}</span>
+        ${l.slice(0, 3).map((c) => `<span class="mini">${hTxt(c.heure).replace('h00', 'h')} ${esc(c.eleve.split(' ')[0])}</span>`).join('')}${l.length > 3 ? `<span class="mini plus">+${l.length - 3}</span>` : ''}</button>`;
+    }
+    html += `</div></div><p class="sous" style="margin-top:10px">Appuie sur un jour pour voir le détail.</p>`;
+  } else {
+    if (!semaine) semaine = lundiDe(auj);
+    const dim = ajoutJours(semaine, 6); const dl = parseIso(semaine), dd = parseIso(dim);
+    html += `<div class="semaine-titre">Semaine du ${dl.getDate()} ${MOIS[dl.getMonth()]} au ${dd.getDate()} ${MOIS[dd.getMonth()]}</div>
+    <div class="nav-semaine">
+      <button class="btn" onclick="changerSemaine(-7)">◀ Avant</button>
+      ${semaine !== lundiDe(auj) ? `<button class="btn leger" onclick="changerSemaine(0)">Aujourd'hui</button>` : ''}
+      <button class="btn" onclick="changerSemaine(7)">Après ▶</button>
+    </div>`;
+    for (let i = 0; i < 7; i++) {
+      const j = ajoutJours(semaine, i);
+      const liste = cours.filter((c) => c.date === j).sort(triCours);
+      if (!liste.length && i >= 5 && j !== auj) continue; // samedi/dimanche masqués s'ils sont vides
+      html += `<div class="jour ${j === auj ? 'aujourdhui' : ''}"><div class="jour-titre"><span>${Maj(dateLongue(j))}${j === auj ? ' (aujourd\'hui)' : ''}</span><button onclick="aller('#/cours/nouveau/${j}')" aria-label="Ajouter un cours ce jour">＋</button></div>
+        ${liste.length ? liste.map((c) => ligneCours(c)).join('') : '<div class="cours"><div class="cours-info vide">Aucun cours</div></div>'}</div>`;
+    }
   }
   return classeur('planning', html);
 });
 window.changerSemaine = (n) => { semaine = n === 0 ? lundiDe(aujourdhui()) : ajoutJours(semaine, n); rendre(); };
+window.changerJour = (n) => { jourSel = n === 0 ? aujourdhui() : ajoutJours(jourSel, n); rendre(); };
+window.changerMois = (n) => { if (n === 0) moisSel = aujourdhui().slice(0, 7); else { const [y, m] = moisSel.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); moisSel = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; } rendre(); };
+window.voirJour = (d) => { jourSel = d; reglages.vuePlanning = 'jour'; sauver(); rendre(); };
 
 // ---------- Comptes ----------
 route(/^#\/agenda\/(?:payer|comptes)$/, () => {
@@ -370,14 +408,14 @@ window.enregistrerCours = () => {
   ficheDe(b.eleve, b); // crée ou complète la fiche de l'élève
   if (b.id) {
     const i = cours.findIndex((c) => c.id === b.id); cours[i] = { ...cours[i], ...donnees };
-    sauver(); toast('✅ Cours modifié'); semaine = lundiDe(b.date); aller('#/agenda'); return;
+    sauver(); toast('✅ Cours modifié'); semaine = lundiDe(b.date); jourSel = b.date; moisSel = b.date.slice(0, 7); aller('#/agenda'); return;
   }
   let n = 1;
   if (repeter > 0) n = repeter;
   if (repeter === -1) { const d = parseIso(b.date); const fin = new Date(d.getMonth() >= 6 ? d.getFullYear() + 1 : d.getFullYear(), 5, 30); n = Math.max(1, Math.floor((fin - d) / (7 * 864e5)) + 1); }
   const serie = n > 1 ? uid() : null;
   for (let k = 0; k < n; k++) cours.push({ ...donnees, id: uid(), date: ajoutJours(b.date, 7 * k), paye: false, statut: 'non', serie });
-  sauver(); toast(n > 1 ? `✅ ${n} cours ajoutés` : '✅ Cours ajouté'); semaine = lundiDe(b.date); aller('#/agenda');
+  sauver(); toast(n > 1 ? `✅ ${n} cours ajoutés` : '✅ Cours ajouté'); semaine = lundiDe(b.date); jourSel = b.date; moisSel = b.date.slice(0, 7); aller('#/agenda');
 };
 
 route(/^#\/cours\/([a-z0-9]+)$/, (id) => {
