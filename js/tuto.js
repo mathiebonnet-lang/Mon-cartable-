@@ -7,28 +7,29 @@ const BRAS_TUTO = `  <circle fill="#b07a52" cx="34" cy="164" r="7"/>
 const BRAS_FETE = `  <g class="perso-fete-bg"><circle fill="#b07a52" cx="34" cy="164" r="7"/><path d="M42 122 Q30 140 34 156" stroke="#6b7340" stroke-width="19" stroke-linecap="round" fill="none"/></g>
   <g class="perso-fete-bd"><circle fill="#b07a52" cx="96" cy="164" r="7"/><path d="M88 122 Q100 140 96 156" stroke="#6b7340" stroke-width="19" stroke-linecap="round" fill="none"/></g>
 `;
-const persoSVG = (bras) => `<svg viewBox="0 0 130 170" xmlns="http://www.w3.org/2000/svg" aria-label="Mathilda">
+// bras tendu pour montrer un bouton (dessiné devant la tête)
+const BRAS_POINTE = `  <g class="perso-pointe"><circle fill="#b07a52" cx="140" cy="122" r="7.5"/><path d="M88 122 L130 122" stroke="#6b7340" stroke-width="19" stroke-linecap="round" fill="none"/></g>
+`;
+const persoSVG = (bras, devant = '') => `<svg viewBox="0 0 130 170" xmlns="http://www.w3.org/2000/svg" aria-label="Mathilda">
  <g class="perso-corps">
   <!-- corps : pull vert kaki à rayures blanches -->
   <clipPath id="pull-b"><path d="M38 170 Q38 116 65 112 Q92 116 92 170 Z"/></clipPath>
   <path d="M38 170 Q38 116 65 112 Q92 116 92 170 Z" fill="#6b7340"/>
   <g clip-path="url(#pull-b)" fill="#fff"><rect x="30" y="132" width="70" height="5"/><rect x="30" y="146" width="70" height="5"/><rect x="30" y="160" width="70" height="5"/></g>
-${bras}  <!-- chignon + chouchou -->
+${bras}  <!-- chignon -->
   <circle cx="65" cy="15" r="16" fill="#2b1a12"/>
-  <ellipse cx="65" cy="30" rx="12" ry="4.5" fill="#c62828"/>
   <!-- tête -->
   <circle cx="65" cy="70" r="40" fill="#b07a52"/>
-  <path d="M25 66 Q25 32 65 32 Q105 32 105 66 Q98 46 65 46 Q32 46 25 66 Z" fill="#2b1a12"/>
-  <path d="M33 52 Q28 62 31 72" stroke="#2b1a12" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M24 68 A41 41 0 0 1 106 68 Q100 46 65 46 Q30 46 24 68 Z" fill="#2b1a12"/>
   <!-- yeux -->
   <g class="perso-yeux"><circle cx="51" cy="70" r="6" fill="#3b2314"/><circle cx="79" cy="70" r="6" fill="#3b2314"/><circle cx="53" cy="68" r="2" fill="#fff"/><circle cx="81" cy="68" r="2" fill="#fff"/></g>
   <!-- joues -->
   <circle cx="41" cy="84" r="6" fill="#d9826b" opacity=".55"/><circle cx="89" cy="84" r="6" fill="#d9826b" opacity=".55"/>
   <!-- bouche -->
   <path class="perso-bouche" d="M57 86 Q65 96 73 86" stroke="#7a2a1f" stroke-width="3.5" stroke-linecap="round" fill="none"/>
- </g>
+${devant} </g>
 </svg>`;
-const PERSO_SVG = persoSVG(BRAS_TUTO);
+const PERSO_SVG = persoSVG(BRAS_TUTO, BRAS_POINTE);
 
 const estInstallee = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 let invitInstall = null;
@@ -95,7 +96,7 @@ const ETAPES = [
   { route: '#/', texte: () => `Coucou ${esc(reglages.nom)} ! C'est moi, Mathilda 😊<br>Joyeux Noël ! 🎄 Je t'ai fait une appli rien que pour toi, pour alléger ton sac. Je te fais visiter ?`, bouton: 'Oui, on y va !' },
   { route: '#/', cible: '.gros.agenda', texte: () => "Ici, c'est ton <b>agenda</b>. Tu y notes tes cours : l'élève, le jour, l'heure et l'adresse." },
   { route: '#/agenda', cible: '.btn.vert', texte: () => "Pour ajouter un cours, appuie sur ce gros bouton vert. Si un cours revient chaque semaine, tu ne l'écris qu'<b>une seule fois</b> !" },
-  { route: '#/agenda', cible: '.onglet:nth-child(2)', texte: () => "Ici, tu vois les cours <b>pas encore payés</b>. Quand un élève te paie, appuie simplement sur le 💶 à côté de son cours." },
+  { route: '#/agenda', cible: '.onglet:nth-child(2)', texte: () => "Ici, tu retrouves les cours <b>pas encore réglés</b>. Quand un élève te paie, appuie sur la petite bourse à côté de son cours : pleine = payé, à moitié = avance, vide = pas encore payé." },
   { route: '#/', cible: '.gros.exos', texte: () => "Et là, ce sont les <b>exercices</b> de maths et de physique, de la 6e jusqu'au supérieur. Plus besoin de porter tous tes manuels !" },
   { route: '#/exo', demo: true, cible: '.bascule', texte: () => "Pour chaque exercice, tu choisis : <b>Guidé</b> (plein de petites questions) ou <b>Ouvert</b> (l'élève cherche le raisonnement tout seul)." },
   { route: '#/exo', cible: '.btn.vert', texte: () => "Le <b>corrigé</b> est caché ici, pour que l'élève ne puisse pas tricher 😉" },
@@ -133,16 +134,25 @@ function afficherEtape() {
         const r = cible.getBoundingClientRect(); const m = 8;
         Object.assign(trou.style, { display: 'block', borderWidth: '4px', left: r.left - m + 'px', top: r.top - m + 'px', width: r.width + 2 * m + 'px', height: r.height + 2 * m + 'px' });
         perso.classList.toggle('haut', r.top + r.height / 2 > window.innerHeight / 2);
+        perso.classList.add('pointe');
+        setTimeout(() => viser(perso, r), 420); // après le déplacement du personnage
       }, 120);
     } else {
       Object.assign(trou.style, { left: '50%', top: '50%', width: '0px', height: '0px', borderWidth: '0px' });
-      perso.classList.remove('haut');
+      perso.classList.remove('haut', 'pointe');
     }
     $('#tuto-suivant').textContent = e.bouton || (tutoEtape === ETAPES.length - 1 ? 'Terminer' : 'Suivant ▶');
     $('#tuto-fin').style.display = tutoEtape === 0 || tutoEtape === ETAPES.length - 1 ? 'none' : '';
     ecrire(e.texte());
   };
   if (location.hash !== e.route || e.demo) { location.hash = e.route; if (location.hash === e.route) rendre(); setTimeout(go, 250); } else go();
+}
+// le bras tendu tout droit vers le bouton montré
+function viser(perso, r) {
+  const svg = perso.querySelector('svg'); const b = svg.getBoundingClientRect();
+  const sx = b.left + b.width * 88 / 130, sy = b.top + b.height * 122 / 170;
+  const angle = Math.atan2(r.top + r.height / 2 - sy, r.left + r.width / 2 - sx) * 180 / Math.PI;
+  svg.style.setProperty('--angle', angle + 'deg');
 }
 function ecrire(html) {
   clearInterval(ecriture);

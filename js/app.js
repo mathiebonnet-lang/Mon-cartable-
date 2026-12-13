@@ -33,6 +33,25 @@ const hTxt = (h) => h.replace(':', 'h');
 const triCours = (a, b) => (a.date + a.heure).localeCompare(b.date + b.heure);
 const estPasse = (c) => c.date + ' ' + c.heure <= aujourdhui() + ' ' + new Date().toTimeString().slice(0, 5);
 
+// ---------- Paiement : bourse pleine (payé), à moitié (avance), vide (pas payé) ----------
+const statut = (c) => c.statut || (c.paye ? 'paye' : 'non');
+const reste = (c) => { const p = Number(c.prix) || 0; const s = statut(c); return s === 'paye' ? 0 : s === 'partiel' ? Math.max(0, p - (Number(c.avance) || 0)) : p; };
+const nonRegle = (c) => statut(c) !== 'paye' && estPasse(c);
+let nBourse = 0;
+function bourse(etat, taille = 40) {
+  const id = 'b' + nBourse++;
+  const corps = 'M14 20 Q6 30 7 40 Q8 50 24 50 Q40 50 41 40 Q42 30 34 20 Z';
+  const remplissage = etat === 'paye' ? `<path d="${corps}" fill="#6b4226"/>`
+    : etat === 'partiel' ? `<clipPath id="${id}"><rect x="0" y="34" width="48" height="20"/></clipPath><path d="${corps}" fill="#6b4226" clip-path="url(#${id})"/>` : '';
+  return `<svg class="bourse" width="${taille}" height="${taille}" viewBox="0 0 48 54" aria-hidden="true">
+    ${remplissage}<path d="${corps}" fill="none" stroke="#6b4226" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M14 20 Q12 12 17 9 L24 13 L31 9 Q36 12 34 20" fill="${etat === 'paye' ? '#6b4226' : 'none'}" stroke="#6b4226" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M13 20 H35" stroke="#c8925a" stroke-width="4" stroke-linecap="round"/></svg>`;
+}
+const ICONE_AGENDA = `<svg viewBox="0 0 64 64" width="84" height="84" aria-hidden="true"><rect x="6" y="12" width="52" height="46" rx="8" fill="#fff"/><rect x="6" y="12" width="52" height="14" rx="8" fill="#c8925a"/><rect x="6" y="20" width="52" height="6" fill="#c8925a"/>
+  <rect x="17" y="6" width="6" height="13" rx="3" fill="#3b2314"/><rect x="41" y="6" width="6" height="13" rx="3" fill="#3b2314"/>
+  ${[0, 1, 2, 3].map((i) => [0, 1, 2].map((j) => `<rect x="${13 + i * 10}" y="${32 + j * 8}" width="7" height="5" rx="1.5" fill="${i === 2 && j === 1 ? '#6b4226' : '#e2d6c3'}"/>`).join('')).join('')}</svg>`;
+
 // ---------- Fenêtres, messages ----------
 function demander(message, boutons) {
   return new Promise((res) => {
@@ -72,24 +91,22 @@ route(/^#\/$/, () => {
   const salut = h < 18 ? 'Bonjour' : 'Bonsoir';
   const duJour = cours.filter((c) => c.date === auj).sort(triCours);
   const prochains = cours.filter((c) => c.date > auj).sort(triCours).slice(0, 3);
-  const aPayer = cours.filter((c) => !c.paye && estPasse(c)).length;
   return `
   <img class="logo-accueil" src="images/scholadom-logo-sans-fond.svg" alt="Scholadom">
   <p class="salut">${salut} ${esc(reglages.nom)} ! 👋</p>
   <p class="sous">${Maj(dateLongue(auj))}</p>
   <div class="grosboutons">
-    <button class="gros agenda" onclick="aller('#/agenda')"><span class="ico">📅</span>Mon agenda</button>
+    <button class="gros agenda" onclick="aller('#/agenda')"><span class="ico">${ICONE_AGENDA}</span>Mon agenda</button>
     <button class="gros exos" onclick="aller('#/exos')"><span class="ico">📝</span>Exercices</button>
   </div>
   <div class="carte">
     <h2>Aujourd'hui</h2>
-    ${duJour.length ? duJour.map(ligneCours).join('') : '<p class="vide">Pas de cours aujourd\'hui.</p>'}
+    ${duJour.length ? duJour.map((c) => ligneCours(c)).join('') : '<p class="vide">Pas de cours aujourd\'hui.</p>'}
     ${prochains.length ? `<div class="titre-section">Prochains cours</div>${prochains.map((c) => ligneCours(c, true)).join('')}` : ''}
   </div>
-  ${aPayer ? `<button class="btn orange" onclick="aller('#/agenda/payer')">💶 ${aPayer} cours pas encore payé${aPayer > 1 ? 's' : ''}</button>` : ''}
   <div class="petitsboutons">
-    <button class="btn" onclick="aller('#/favoris')">⭐ Exercices gardés</button>
-    <button class="btn" onclick="aller('#/feuille')">📄 Ma feuille${feuille.length ? ' (' + feuille.length + ')' : ''}</button>
+    <button class="btn" onclick="aller('#/favoris')">⭐ Mes favoris</button>
+    <button class="btn" onclick="aller('#/feuille')">🖨️ Feuille à imprimer${feuille.length ? ' (' + feuille.length + ')' : ''}</button>
     <button class="btn" onclick="lancerTuto()">❓ Revoir le tuto</button>
     <button class="btn" onclick="aller('#/reglages')">⚙️ Réglages</button>
   </div>`;
@@ -97,9 +114,7 @@ route(/^#\/$/, () => {
 
 // ================= AGENDA =================
 function ligneCours(c, avecDate = false) {
-  const passe = estPasse(c);
-  const etat = c.paye ? 'oui' : passe ? 'non' : 'futur';
-  const libelle = c.paye ? '✓ Payé' : passe ? 'À payer' : 'Pas encore';
+  const st = statut(c);
   return `<div class="cours">
     <button class="cours-info" onclick="aller('#/cours/${c.id}')">
       <div class="cours-heure">${avecDate ? Maj(dateLongue(c.date)) + ' · ' : ''}${hTxt(c.heure)} – ${hTxt(heureFin(c.heure, c.duree))}</div>
@@ -107,24 +122,37 @@ function ligneCours(c, avecDate = false) {
       ${c.lieu ? `<div class="cours-detail">📍 ${esc(c.lieu)}</div>` : ''}
       ${c.notes ? `<div class="cours-detail">📝 ${esc(c.notes)}</div>` : ''}
     </button>
-    <button class="btn-paye ${etat}" onclick="basculerPaye('${c.id}')" aria-label="Payé ?"><span class="e">💶</span>${libelle}</button>
+    <button class="btn-paye ${st} ${estPasse(c) ? '' : 'futur'}" onclick="choisirPaiement('${c.id}')" aria-label="Paiement">${bourse(st, 46)}</button>
   </div>`;
 }
-window.basculerPaye = async (id) => {
+window.choisirPaiement = (id) => {
   const c = cours.find((x) => x.id === id); if (!c) return;
-  if (c.paye) {
-    const r = await demander(`Le cours de <b>${esc(c.eleve)}</b> du ${dateLongue(c.date)} est marqué payé. Le remettre en « à payer » ?`, [{ texte: 'Oui, pas encore payé', val: true, coul: 'orange' }, { texte: 'Non, laisser payé', val: false }]);
-    if (!r) return;
-    c.paye = false;
-  } else { c.paye = true; toast('💶 Cours marqué payé'); }
-  sauver(); rendre();
+  const st = statut(c);
+  const v = document.createElement('div'); v.className = 'voile';
+  v.innerHTML = `<div class="fenetre"><p><b>${esc(c.eleve)}</b> · ${dateLongue(c.date)}</p><div class="pile">
+    <button class="btn choix-paie ${st === 'paye' ? 'actif' : ''}" data-v="paye">${bourse('paye', 44)} Payé</button>
+    <button class="btn choix-paie ${st === 'partiel' ? 'actif' : ''}" data-v="partiel">${bourse('partiel', 44)} Payé en partie (avance)</button>
+    <div id="zone-avance" style="display:${st === 'partiel' ? 'block' : 'none'}"><label class="champ" style="margin:4px 0">Montant déjà reçu (€)<input id="f-avance" type="number" inputmode="decimal" min="0" value="${esc(c.avance || '')}"></label>
+      <button class="btn vert" data-v="ok-avance">✅ Valider</button></div>
+    <button class="btn choix-paie ${st === 'non' ? 'actif' : ''}" data-v="non">${bourse('non', 44)} Pas encore payé</button>
+    <button class="btn leger" data-v="annuler">Annuler</button></div></div>`;
+  const fin = (nouveau) => { c.statut = nouveau; c.paye = nouveau === 'paye'; if (nouveau !== 'partiel') delete c.avance; sauver(); v.remove(); rendre(); };
+  v.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (e.target === v) return v.remove(); if (!b) return;
+    const x = b.dataset.v;
+    if (x === 'annuler') v.remove();
+    else if (x === 'partiel') { $('#zone-avance', v).style.display = 'block'; $('#f-avance', v).focus(); }
+    else if (x === 'ok-avance') { c.avance = $('#f-avance', v).value; fin('partiel'); }
+    else fin(x);
+  });
+  document.body.appendChild(v);
 };
 
 let semaine = null;
 route(/^#\/agenda$/, () => {
   if (!semaine) semaine = lundiDe(aujourdhui());
   const auj = aujourdhui(); const dim = ajoutJours(semaine, 6);
-  const aPayer = cours.filter((c) => !c.paye && estPasse(c)).length;
+  const aPayer = cours.filter(nonRegle).length;
   const dl = parseIso(semaine), dd = parseIso(dim);
   let html = barre('Mon agenda') + onglets('semaine', aPayer);
   html += `<button class="btn vert" onclick="aller('#/cours/nouveau')">➕ Nouveau cours</button>
@@ -144,22 +172,22 @@ route(/^#\/agenda$/, () => {
   return html;
 });
 function onglets(actif, aPayer) {
-  return `<div class="onglets"><button class="onglet ${actif === 'semaine' ? 'actif' : ''}" onclick="aller('#/agenda')">📅 Semaine</button>
-  <button class="onglet ${actif === 'payer' ? 'actif' : ''}" onclick="aller('#/agenda/payer')">💶 À payer${aPayer ? `<span class="pastille">${aPayer}</span>` : ''}</button></div>`;
+  return `<div class="onglets"><button class="onglet ${actif === 'semaine' ? 'actif' : ''}" onclick="aller('#/agenda')">Semaine</button>
+  <button class="onglet ${actif === 'payer' ? 'actif' : ''}" onclick="aller('#/agenda/payer')">À régler${aPayer ? `<span class="pastille">${aPayer}</span>` : ''}</button></div>`;
 }
 window.changerSemaine = (n) => { semaine = n === 0 ? lundiDe(aujourdhui()) : ajoutJours(semaine, n); rendre(); };
 
 route(/^#\/agenda\/payer$/, () => {
-  const liste = cours.filter((c) => !c.paye && estPasse(c)).sort(triCours);
-  let html = barre('Cours à payer', '#/agenda') + onglets('payer', liste.length);
-  if (!liste.length) return html + '<div class="carte"><p class="vide">🎉 Tous les cours passés sont payés !</p></div>';
+  const liste = cours.filter(nonRegle).sort(triCours);
+  let html = barre('À régler', '#/agenda') + onglets('payer', liste.length);
+  if (!liste.length) return html + '<div class="carte"><p class="vide">🎉 Tout est réglé !</p></div>';
   const parEleve = {};
   liste.forEach((c) => { (parEleve[c.eleve] = parEleve[c.eleve] || []).push(c); });
-  const total = liste.reduce((s, c) => s + (Number(c.prix) || 0), 0);
+  const total = liste.reduce((s, c) => s + reste(c), 0);
   if (total) html += `<div class="total-du">Total à recevoir : ${eur(total)}</div>`;
-  html += '<p class="sous" style="margin-top:12px">Appuie sur 💶 quand un cours est payé.</p>';
+  html += '<p class="sous" style="margin-top:12px">Appuie sur la bourse à côté d’un cours pour noter un paiement.</p>';
   Object.keys(parEleve).sort().forEach((e) => {
-    const l = parEleve[e]; const s = l.reduce((x, c) => x + (Number(c.prix) || 0), 0);
+    const l = parEleve[e]; const s = l.reduce((x, c) => x + reste(c), 0);
     html += `<div class="jour"><div class="jour-titre"><span>${esc(e)} — ${l.length} cours${s ? ' · ' + eur(s) : ''}</span></div>${l.map((c) => ligneCours(c, true)).join('')}</div>`;
   });
   return html;
@@ -203,7 +231,7 @@ function formulaireCours(titre, ret = '#/agenda') {
     <div class="champ">⏱️ Durée<div class="choix" data-champ="duree">${duree.map(([v, t]) => `<button type="button" class="${b.duree == v ? 'actif' : ''}" data-v="${v}" onclick="choisir('duree', ${v})">${t}</button>`).join('')}</div></div>
     <div class="champ">📚 Matière<div class="choix" data-champ="matiere">${['Maths', 'Physique', 'Maths + Physique'].map((m) => `<button type="button" class="${b.matiere === m ? 'actif' : ''}" data-v="${m}" onclick="choisir('matiere', '${m}')">${m}</button>`).join('')}</div></div>
     <label class="champ">📍 Lieu (adresse)<input id="f-lieu" value="${esc(b.lieu)}" placeholder="Adresse de l'élève"></label>
-    <label class="champ">💶 Prix du cours (€) <span class="aide">Facultatif — pour calculer ce qu'on te doit</span><input id="f-prix" type="number" inputmode="decimal" min="0" step="1" value="${esc(b.prix)}"></label>
+    <label class="champ">🏷️ Prix du cours (€) <span class="aide">Facultatif — pour calculer ce qu'on te doit</span><input id="f-prix" type="number" inputmode="decimal" min="0" step="1" value="${esc(b.prix)}"></label>
     <label class="champ">📝 Notes<textarea id="f-notes" placeholder="Chapitre à revoir, contrôle à venir…">${esc(b.notes)}</textarea></label>
     ${b.id ? '' : `<div class="champ">🔁 Ce cours revient chaque semaine ?<div class="choix" data-champ="repeter">${[[0, 'Non, une seule fois'], [10, '10 semaines'], [-1, "Jusqu'à fin juin"]].map(([v, t]) => `<button type="button" class="${b.repeter == v ? 'actif' : ''}" data-v="${v}" onclick="choisir('repeter', ${v})">${t}</button>`).join('')}</div></div>`}
   </div>
@@ -228,7 +256,7 @@ window.enregistrerCours = () => {
   if (repeter > 0) n = repeter;
   if (repeter === -1) { const d = parseIso(b.date); const fin = new Date(d.getMonth() >= 6 ? d.getFullYear() + 1 : d.getFullYear(), 5, 30); n = Math.max(1, Math.floor((fin - d) / (7 * 864e5)) + 1); }
   const serie = n > 1 ? uid() : null;
-  for (let k = 0; k < n; k++) cours.push({ ...donnees, id: uid(), date: ajoutJours(b.date, 7 * k), paye: false, serie });
+  for (let k = 0; k < n; k++) cours.push({ ...donnees, id: uid(), date: ajoutJours(b.date, 7 * k), paye: false, statut: 'non', serie });
   sauver(); toast(n > 1 ? `✅ ${n} cours ajoutés` : '✅ Cours ajouté'); semaine = lundiDe(b.date); aller('#/agenda');
 };
 
@@ -238,12 +266,12 @@ route(/^#\/cours\/([a-z0-9]+)$/, (id) => {
   return barre('Le cours', '#/agenda') + `<div class="carte">
     <h2>${esc(c.eleve)}</h2>
     <p>📅 <b>${Maj(dateLongue(c.date))}</b><br>🕐 ${hTxt(c.heure)} – ${hTxt(heureFin(c.heure, c.duree))}<br>📚 ${esc(c.matiere || '')}
-    ${c.lieu ? `<br>📍 ${esc(c.lieu)}` : ''}${c.prix ? `<br>💶 ${eur(Number(c.prix))}` : ''}</p>
+    ${c.lieu ? `<br>📍 ${esc(c.lieu)}` : ''}${c.prix ? `<br>🏷️ ${eur(Number(c.prix))}` : ''}</p>
     ${c.notes ? `<p>📝 ${esc(c.notes).replace(/\n/g, '<br>')}</p>` : ''}
-    <p><b>${c.paye ? '✅ Payé' : estPasse(c) ? '⏳ Pas encore payé' : ''}</b></p>
+    <p class="ligne-paie">${bourse(statut(c), 36)} <b>${{ paye: 'Payé', partiel: `Avance reçue${c.avance ? ' : ' + eur(Number(c.avance)) : ''}`, non: 'Pas encore payé' }[statut(c)]}</b></p>
   </div>
   <div class="pile">
-    <button class="btn ${c.paye ? '' : 'orange'}" onclick="basculerPaye('${c.id}')">💶 ${c.paye ? 'Marquer « pas payé »' : 'Marquer payé'}</button>
+    <button class="btn" onclick="choisirPaiement('${c.id}')">${bourse(statut(c), 30)} Noter un paiement</button>
     ${carte ? `<a class="btn" href="${carte}" target="_blank" rel="noopener" style="text-decoration:none">🗺️ Voir l'adresse sur la carte</a>` : ''}
     <button class="btn" onclick="aller('#/cours/${c.id}/modifier')">✏️ Modifier</button>
     <button class="btn" onclick="dupliquer('${c.id}')">📋 Même cours la semaine suivante</button>
@@ -252,7 +280,7 @@ route(/^#\/cours\/([a-z0-9]+)$/, (id) => {
 });
 window.dupliquer = (id) => {
   const c = cours.find((x) => x.id === id);
-  const n = { ...c, id: uid(), date: ajoutJours(c.date, 7), paye: false, serie: null };
+  const n = { ...c, id: uid(), date: ajoutJours(c.date, 7), paye: false, statut: 'non', avance: undefined, serie: null };
   cours.push(n); sauver(); toast('✅ Ajouté le ' + dateLongue(n.date)); semaine = lundiDe(n.date); aller('#/agenda');
 };
 window.supprimerCours = async (id) => {
@@ -270,7 +298,7 @@ window.supprimerCours = async (id) => {
 // ================= EXERCICES =================
 route(/^#\/exos$/, () => barre('Exercices') + `<p class="sous" style="text-align:center">Choisis la matière</p>
   <div class="rangee">${Object.entries(MATIERES).map(([k, m]) => `<button class="btn ${m.coul} matiere-btn" onclick="aller('#/exos/${k}')"><span class="ico">${m.ico}</span>${m.nom}</button>`).join('')}</div>
-  <div class="petitsboutons"><button class="btn" onclick="aller('#/favoris')">⭐ Exercices gardés</button><button class="btn" onclick="aller('#/feuille')">📄 Ma feuille${feuille.length ? ' (' + feuille.length + ')' : ''}</button></div>`);
+  <div class="petitsboutons"><button class="btn" onclick="aller('#/favoris')">⭐ Mes favoris</button><button class="btn" onclick="aller('#/feuille')">🖨️ Feuille à imprimer${feuille.length ? ' (' + feuille.length + ')' : ''}</button></div>`);
 
 route(/^#\/exos\/(maths|physique)$/, (mat) => {
   const niv = NIVEAUX.filter((n) => EXOS.some((e) => e.matiere === mat && e.niveaux.includes(n)));
@@ -317,7 +345,7 @@ route(/^#\/exo$/, () => {
   ensuite(() => {
     $('#actions').innerHTML = `<div class="barre-actions"><div class="inner">
       <button class="btn bleu" onclick="autreExo()"><span class="e">🔄</span>Un autre</button>
-      <button class="btn" onclick="garderExo()"><span class="e">${garde ? '⭐' : '☆'}</span>${garde ? 'Gardé' : 'Garder'}</button>
+      <button class="btn" onclick="garderExo()"><span class="e">${garde ? '⭐' : '☆'}</span>${garde ? 'Favori' : 'Favori'}</button>
       <button class="btn" onclick="ajouterFeuille()"><span class="e">📄</span>${dansFeuille ? 'Dans la feuille' : 'Ajouter à la feuille'}</button>
       <button class="btn" onclick="imprimerExo()"><span class="e">🖨️</span>Imprimer</button>
     </div></div>`;
@@ -335,7 +363,7 @@ window.voirCorrige = (v) => { courant.corrige = v; const y = window.scrollY; ren
 window.autreExo = () => { const m = courant.mode; courant = generer(courant.id, courant.niv); courant.mode = m; rendre(); toast('🔄 Nouvel exercice'); };
 window.garderExo = () => {
   const i = favoris.findIndex((f) => f.cle === courant.cle);
-  if (i >= 0) { favoris.splice(i, 1); toast('Retiré des exercices gardés'); } else { favoris.unshift({ ...courant, corrige: false, le: aujourdhui() }); toast('⭐ Exercice gardé'); }
+  if (i >= 0) { favoris.splice(i, 1); toast('Retiré des favoris'); } else { favoris.unshift({ ...courant, corrige: false, le: aujourdhui() }); toast('⭐ Ajouté aux favoris'); }
   sauver(); rendre();
 };
 window.ajouterFeuille = () => {
@@ -362,7 +390,7 @@ window.imprimerExo = async () => { const q = await choixImpression(); if (q) imp
 
 // --- Feuille d'exercices ---
 route(/^#\/feuille$/, () => {
-  let h = barre('Ma feuille d’exercices') + `<p class="sous">Ajoute des exercices avec le bouton « 📄 Ajouter à la feuille », puis imprime-les tous ensemble.</p>`;
+  let h = barre('Feuille à imprimer') + `<p class="sous">Ajoute des exercices avec le bouton « 📄 Ajouter à la feuille », puis imprime-les tous ensemble.</p>`;
   if (!feuille.length) return h + `<div class="carte"><p class="vide">La feuille est vide pour l’instant.</p></div><button class="btn bleu" onclick="aller('#/exos')">📝 Choisir des exercices</button>`;
   h += feuille.map((x, i) => `<div class="carte"><div class="rangee" style="align-items:center"><div style="flex:3"><b>Exercice ${i + 1} — ${x.titre}</b><br><span class="sous">${MATIERES[x.matiere].nom} · ${NOM_NIVEAU[x.niv] || x.niv} · ${x.mode === 'ouvert' ? 'ouvert' : 'guidé'}</span></div>
     <div style="flex:2" class="rangee"><button class="btn petit" onclick="ouvrirDe('feuille', ${i})">👀 Voir</button><button class="btn petit" onclick="retirerFeuille(${i})">✖ Retirer</button></div></div></div>`).join('');
@@ -376,12 +404,12 @@ window.ouvrirDe = (ou, i) => { const src = ou === 'feuille' ? feuille : favoris;
 
 // --- Exercices gardés ---
 route(/^#\/favoris$/, () => {
-  let h = barre('Exercices gardés');
-  if (!favoris.length) return h + `<div class="carte"><p class="vide">Aucun exercice gardé. Appuie sur « ☆ Garder » sous un exercice pour le retrouver ici.</p></div>`;
+  let h = barre('Mes favoris');
+  if (!favoris.length) return h + `<div class="carte"><p class="vide">Aucun favori pour l’instant. Appuie sur « ☆ Favori » sous un exercice pour le retrouver ici.</p></div>`;
   return h + favoris.map((x, i) => `<div class="carte"><div class="rangee" style="align-items:center"><div style="flex:3"><b>⭐ ${x.titre}</b><br><span class="sous">${MATIERES[x.matiere].nom} · ${NOM_NIVEAU[x.niv] || x.niv} · ${x.chapitre}</span></div>
     <div style="flex:2" class="rangee"><button class="btn petit bleu" onclick="ouvrirDe('favoris', ${i})">👀 Ouvrir</button><button class="btn petit" onclick="retirerFavori(${i})">✖</button></div></div></div>`).join('');
 });
-window.retirerFavori = async (i) => { if (await demander('Retirer cet exercice des exercices gardés ?', [{ texte: 'Oui, retirer', val: true, coul: 'rouge' }, { texte: 'Annuler', val: false }])) { favoris.splice(i, 1); sauver(); rendre(); } };
+window.retirerFavori = async (i) => { if (await demander('Retirer cet exercice des favoris ?', [{ texte: 'Oui, retirer', val: true, coul: 'rouge' }, { texte: 'Annuler', val: false }])) { favoris.splice(i, 1); sauver(); rendre(); } };
 
 // ================= RÉGLAGES =================
 route(/^#\/reglages$/, () => barre('Réglages') + `<div class="carte">
