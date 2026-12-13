@@ -94,13 +94,14 @@ function ecranCadeau() {
 // ---------- Tuto ----------
 const ETAPES = [
   { route: '#/', texte: () => `Coucou ${esc(reglages.nom)} ! C'est moi, Mathilda 😊<br>Joyeux Noël ! 🎄 Je t'ai fait une appli rien que pour toi, pour alléger ton sac. Je te fais visiter ?`, bouton: 'Oui, on y va !' },
-  { route: '#/', cible: '.gros.agenda', texte: () => "Ici, c'est ton <b>agenda</b>. Tu y notes tes cours : l'élève, le jour, l'heure et l'adresse." },
+  { route: '#/', cible: '.gros.agenda', texte: () => "Ici, c'est ton <b>organiseur</b>, comme un classeur avec trois intercalaires : <b>Planning</b>, <b>Élèves</b> et <b>Comptes</b>." },
   { route: '#/agenda', cible: '.btn.vert', texte: () => "Pour ajouter un cours, appuie sur ce gros bouton vert. Si un cours revient chaque semaine, tu ne l'écris qu'<b>une seule fois</b> !" },
-  { route: '#/agenda', cible: '.onglet:nth-child(2)', texte: () => "Ici, tu retrouves les cours <b>pas encore réglés</b>. Quand un élève te paie, appuie sur la petite bourse à côté de son cours : pleine = payé, à moitié = avance, vide = pas encore payé." },
+  { route: '#/agenda', cible: '.int-eleves', texte: () => "Dans <b>Élèves</b>, chaque élève a sa fiche : adresse, téléphone, notes… et les exercices qu'il doit refaire !" },
+  { route: '#/agenda', cible: '.int-comptes', texte: () => "Dans <b>Comptes</b>, tu vois ce qui reste à régler. Quand un élève te paie, appuie sur la petite bourse à côté de son cours : pleine = payé, à moitié = avance, vide = pas encore payé." },
   { route: '#/', cible: '.gros.exos', texte: () => "Et là, ce sont les <b>exercices</b> de maths et de physique, de la 6e jusqu'au supérieur. Plus besoin de porter tous tes manuels !" },
   { route: '#/exo', demo: true, cible: '.bascule', texte: () => "Pour chaque exercice, tu choisis : <b>Guidé</b> (plein de petites questions) ou <b>Ouvert</b> (l'élève cherche le raisonnement tout seul)." },
   { route: '#/exo', cible: '.btn.vert', texte: () => "Le <b>corrigé</b> est caché ici, pour que l'élève ne puisse pas tricher 😉" },
-  { route: '#/exo', cible: '.barre-actions', texte: () => "🔄 <b>Un autre</b> te donne le même exercice avec de nouveaux nombres. Tu peux aussi le garder ⭐, le mettre dans une feuille 📄 ou l'imprimer 🖨️." },
+  { route: '#/exo', cible: '.barre-actions', texte: () => "🔄 <b>Un autre</b> te donne le même exercice avec de nouveaux nombres. Avec 👤 <b>Élève</b>, tu le mets de côté dans la fiche d'un élève pour le refaire plus tard. Tu peux aussi le garder ⭐, le mettre dans une feuille 📄 ou l'imprimer 🖨️." },
   { route: '#/', cible: '.petitsboutons .btn:nth-child(3)', texte: () => "Si tu oublies quelque chose, appuie ici et je reviens tout t'expliquer.<br><br>Bons cours ! Je t'aime ❤️", bouton: 'Merci ma fille !' },
 ];
 

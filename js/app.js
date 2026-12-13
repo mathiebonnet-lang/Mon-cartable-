@@ -14,7 +14,16 @@ let cours = DB.get('cours', []);
 let favoris = DB.get('favoris', []);
 let feuille = DB.get('feuille', []);
 let reglages = DB.get('reglages', { nom: 'Papa', taille: 'normal', tutoVu: false });
-const sauver = () => { DB.set('cours', cours); DB.set('favoris', favoris); DB.set('feuille', feuille); DB.set('reglages', reglages); };
+let fiches = DB.get('eleves', null);
+const sauver = () => { DB.set('cours', cours); DB.set('favoris', favoris); DB.set('feuille', feuille); DB.set('reglages', reglages); DB.set('eleves', fiches); };
+// Première fois : on crée une fiche pour chaque élève déjà présent dans l'agenda
+if (!fiches) { fiches = []; cours.slice().sort((a, b) => (a.date + a.heure).localeCompare(b.date + b.heure)).forEach((c) => ficheDe(c.eleve, c)); }
+function ficheDe(nom, depuis) {
+  let f = fiches.find((x) => x.nom.toLowerCase() === String(nom).trim().toLowerCase());
+  if (!f && depuis) { f = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), nom: String(nom).trim(), classe: '', matiere: depuis.matiere || '', adresse: depuis.lieu || '', tel: '', tarif: depuis.prix || '', notes: '', exos: [] }; fiches.push(f); }
+  else if (f && depuis) { if (!f.adresse && depuis.lieu) f.adresse = depuis.lieu; if (!f.tarif && depuis.prix) f.tarif = depuis.prix; if (!f.matiere && depuis.matiere) f.matiere = depuis.matiere; }
+  return f;
+}
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
@@ -48,6 +57,12 @@ function bourse(etat, taille = 40) {
     <path d="M14 20 Q12 12 17 9 L24 13 L31 9 Q36 12 34 20" fill="${etat === 'paye' ? '#6b4226' : 'none'}" stroke="#6b4226" stroke-width="3" stroke-linejoin="round"/>
     <path d="M13 20 H35" stroke="#c8925a" stroke-width="4" stroke-linecap="round"/></svg>`;
 }
+const ICONE_ORGANISEUR = `<svg viewBox="0 0 64 64" width="84" height="84" aria-hidden="true">
+  <rect x="47" y="13" width="11" height="11" rx="3" fill="#8fb39a"/><rect x="47" y="27" width="11" height="11" rx="3" fill="#7fa6c9"/><rect x="47" y="41" width="11" height="11" rx="3" fill="#e2b07a"/>
+  <rect x="8" y="6" width="44" height="52" rx="6" fill="#f6efe2"/><rect x="8" y="6" width="44" height="52" rx="6" fill="none" stroke="#3b2314" stroke-width="3"/>
+  <rect x="8" y="6" width="12" height="52" rx="5" fill="#3b2314"/>
+  ${[16, 30, 44].map((y) => `<rect x="14" y="${y}" width="12" height="5" rx="2.5" fill="#d9c7a7" stroke="#3b2314" stroke-width="1.5"/>`).join('')}
+  ${[18, 26, 34, 42].map((y) => `<rect x="29" y="${y}" width="17" height="2.6" rx="1.3" fill="#c9b79a"/>`).join('')}</svg>`;
 const ICONE_AGENDA = `<svg viewBox="0 0 64 64" width="84" height="84" aria-hidden="true"><rect x="6" y="12" width="52" height="46" rx="8" fill="#fff"/><rect x="6" y="12" width="52" height="14" rx="8" fill="#c8925a"/><rect x="6" y="20" width="52" height="6" fill="#c8925a"/>
   <rect x="17" y="6" width="6" height="13" rx="3" fill="#3b2314"/><rect x="41" y="6" width="6" height="13" rx="3" fill="#3b2314"/>
   ${[0, 1, 2, 3].map((i) => [0, 1, 2].map((j) => `<rect x="${13 + i * 10}" y="${32 + j * 8}" width="7" height="5" rx="1.5" fill="${i === 2 && j === 1 ? '#6b4226' : '#e2d6c3'}"/>`).join('')).join('')}</svg>`;
@@ -96,7 +111,7 @@ route(/^#\/$/, () => {
   <p class="salut">${salut} ${esc(reglages.nom)} ! 👋</p>
   <p class="sous">${Maj(dateLongue(auj))}</p>
   <div class="grosboutons">
-    <button class="gros agenda" onclick="aller('#/agenda')"><span class="ico">${ICONE_AGENDA}</span>Mon agenda</button>
+    <button class="gros agenda" onclick="aller('#/agenda')"><span class="ico">${ICONE_ORGANISEUR}</span>Organiseur</button>
     <button class="gros exos" onclick="aller('#/exos')"><span class="ico">📝</span>Exercices</button>
   </div>
   <div class="carte">
@@ -148,14 +163,20 @@ window.choisirPaiement = (id) => {
   document.body.appendChild(v);
 };
 
+// ---------- Le classeur : intercalaires Planning · Élèves · Comptes ----------
+const VOLETS = [['planning', 'Planning', '#/agenda'], ['eleves', 'Élèves', '#/agenda/eleves'], ['comptes', 'Comptes', '#/agenda/comptes']];
+function classeur(actif, contenu, titre = 'Organiseur', ret = '#/') {
+  return barre(titre, ret) + `<div class="classeur vol-${actif}"><div class="intercalaires">${VOLETS.map(([k, t, h]) =>
+    `<button class="intercalaire int-${k} ${k === actif ? 'actif' : ''}" onclick="aller('${h}')">${t}</button>`).join('')}</div>
+    <div class="page">${contenu}</div></div>`;
+}
+
 let semaine = null;
 route(/^#\/agenda$/, () => {
   if (!semaine) semaine = lundiDe(aujourdhui());
   const auj = aujourdhui(); const dim = ajoutJours(semaine, 6);
-  const aPayer = cours.filter(nonRegle).length;
   const dl = parseIso(semaine), dd = parseIso(dim);
-  let html = barre('Mon agenda') + onglets('semaine', aPayer);
-  html += `<button class="btn vert" onclick="aller('#/cours/nouveau')">➕ Nouveau cours</button>
+  let html = `<button class="btn vert" onclick="aller('#/cours/nouveau')">➕ Nouveau cours</button>
   <div class="semaine-titre">Semaine du ${dl.getDate()} ${MOIS[dl.getMonth()]} au ${dd.getDate()} ${MOIS[dd.getMonth()]}</div>
   <div class="nav-semaine">
     <button class="btn" onclick="changerSemaine(-7)">◀ Avant</button>
@@ -165,44 +186,142 @@ route(/^#\/agenda$/, () => {
   for (let i = 0; i < 7; i++) {
     const j = ajoutJours(semaine, i);
     const liste = cours.filter((c) => c.date === j).sort(triCours);
-    if (!liste.length && i >= 5 && j !== auj) continue; // on masque samedi/dimanche s'ils sont vides
+    if (!liste.length && i >= 5 && j !== auj) continue; // samedi/dimanche masqués s'ils sont vides
     html += `<div class="jour ${j === auj ? 'aujourdhui' : ''}"><div class="jour-titre"><span>${Maj(dateLongue(j))}${j === auj ? ' (aujourd\'hui)' : ''}</span><button onclick="aller('#/cours/nouveau/${j}')" aria-label="Ajouter un cours ce jour">＋</button></div>
       ${liste.length ? liste.map((c) => ligneCours(c)).join('') : '<div class="cours"><div class="cours-info vide">Aucun cours</div></div>'}</div>`;
   }
-  return html;
+  return classeur('planning', html);
 });
-function onglets(actif, aPayer) {
-  return `<div class="onglets"><button class="onglet ${actif === 'semaine' ? 'actif' : ''}" onclick="aller('#/agenda')">Semaine</button>
-  <button class="onglet ${actif === 'payer' ? 'actif' : ''}" onclick="aller('#/agenda/payer')">À régler${aPayer ? `<span class="pastille">${aPayer}</span>` : ''}</button></div>`;
-}
 window.changerSemaine = (n) => { semaine = n === 0 ? lundiDe(aujourdhui()) : ajoutJours(semaine, n); rendre(); };
 
-route(/^#\/agenda\/payer$/, () => {
+// ---------- Comptes ----------
+route(/^#\/agenda\/(?:payer|comptes)$/, () => {
   const liste = cours.filter(nonRegle).sort(triCours);
-  let html = barre('À régler', '#/agenda') + onglets('payer', liste.length);
-  if (!liste.length) return html + '<div class="carte"><p class="vide">🎉 Tout est réglé !</p></div>';
-  const parEleve = {};
-  liste.forEach((c) => { (parEleve[c.eleve] = parEleve[c.eleve] || []).push(c); });
   const total = liste.reduce((s, c) => s + reste(c), 0);
-  if (total) html += `<div class="total-du">Total à recevoir : ${eur(total)}</div>`;
-  html += '<p class="sous" style="margin-top:12px">Appuie sur la bourse à côté d’un cours pour noter un paiement.</p>';
-  Object.keys(parEleve).sort().forEach((e) => {
-    const l = parEleve[e]; const s = l.reduce((x, c) => x + reste(c), 0);
-    html += `<div class="jour"><div class="jour-titre"><span>${esc(e)} — ${l.length} cours${s ? ' · ' + eur(s) : ''}</span></div>${l.map((c) => ligneCours(c, true)).join('')}</div>`;
-  });
-  return html;
+  let h = `<h2 class="titre-page">À régler</h2>`;
+  if (!liste.length) h += '<p class="vide">🎉 Tout est réglé !</p>';
+  else {
+    if (total) h += `<div class="total-du">Reste à recevoir : ${eur(total)}</div>`;
+    h += '<p class="sous" style="margin-top:12px">Appuie sur la bourse à côté d’un cours pour noter un paiement.</p>';
+    const parEleve = {};
+    liste.forEach((c) => { (parEleve[c.eleve] = parEleve[c.eleve] || []).push(c); });
+    Object.keys(parEleve).sort().forEach((e) => {
+      const l = parEleve[e]; const s = l.reduce((x, c) => x + reste(c), 0);
+      h += `<div class="jour"><div class="jour-titre"><span>${esc(e)} — ${l.length} cours${s ? ' · ' + eur(s) : ''}</span></div>${l.map((c) => ligneCours(c, true)).join('')}</div>`;
+    });
+  }
+  // Encaissé par mois (cours payés + avances), 6 derniers mois
+  const mois = []; const d = new Date(); d.setDate(1);
+  for (let k = 0; k < 6; k++) { mois.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); d.setMonth(d.getMonth() - 1); }
+  const somme = (m) => cours.filter((c) => c.date.startsWith(m)).reduce((s, c) => s + (statut(c) === 'paye' ? Number(c.prix) || 0 : statut(c) === 'partiel' ? Number(c.avance) || 0 : 0), 0);
+  const nbCours = (m) => cours.filter((c) => c.date.startsWith(m) && estPasse(c)).length;
+  const vals = mois.map(somme); const max = Math.max(...vals, 1);
+  h += `<h2 class="titre-page" style="margin-top:26px">Encaissé par mois</h2><div class="barres">${mois.map((m, k) => {
+    const [y, mm] = m.split('-').map(Number);
+    return `<div class="barre-mois"><span class="m">${Maj(MOIS[mm - 1])}${y !== new Date().getFullYear() ? ' ' + y : ''}</span><span class="b"><span style="width:${(vals[k] / max) * 100}%"></span></span><span class="v">${eur(vals[k])}<small>${nbCours(m)} cours</small></span></div>`;
+  }).join('')}</div><p class="sous" style="margin-top:8px">Compté à partir du prix noté sur chaque cours.</p>`;
+  return classeur('comptes', h);
 });
+
+// ---------- Élèves ----------
+const prochainCours = (nom) => cours.filter((c) => c.eleve === nom && !estPasse(c)).sort(triCours)[0];
+route(/^#\/agenda\/eleves$/, () => {
+  const l = fiches.slice().sort((a, b) => a.nom.localeCompare(b.nom));
+  let h = `<button class="btn vert" onclick="aller('#/eleve/nouveau')">➕ Nouvel élève</button>`;
+  if (!l.length) h += '<p class="vide" style="margin-top:16px">Aucun élève pour l’instant. Ils s’ajoutent aussi tout seuls quand tu notes un cours.</p>';
+  h += `<div class="liste-eleves">${l.map((f) => {
+    const p = prochainCours(f.nom); const nbExo = (f.exos || []).filter((x) => !x.fait).length;
+    return `<button class="fiche-btn" onclick="aller('#/eleve/${f.id}')"><span class="initiale">${esc(f.nom.charAt(0).toUpperCase())}</span>
+      <span class="fb-txt"><b>${esc(f.nom)}</b><span>${[f.classe ? NOM_NIVEAU[f.classe] || f.classe : '', f.matiere].filter(Boolean).map(esc).join(' · ')}</span>
+      ${p ? `<span class="prochain">Prochain cours : ${dateLongue(p.date)} à ${hTxt(p.heure)}</span>` : ''}</span>
+      ${nbExo ? `<span class="pastille-exo" title="Exercices à refaire">📌 ${nbExo}</span>` : ''}</button>`;
+  }).join('')}</div>`;
+  return classeur('eleves', h);
+});
+
+route(/^#\/eleve\/([a-z0-9]+)$/, (id) => {
+  const f = fiches.find((x) => x.id === id); if (!f) { aller('#/agenda/eleves'); return ''; }
+  const sesCours = cours.filter((c) => c.eleve === f.nom).sort(triCours);
+  const avenir = sesCours.filter((c) => !estPasse(c)).slice(0, 3); const passes = sesCours.filter(estPasse).reverse().slice(0, 5);
+  const du = sesCours.filter(nonRegle).reduce((s, c) => s + reste(c), 0);
+  const aRefaire = (f.exos || []).map((x, i) => ({ x, i })).filter((o) => !o.x.fait); const refaits = (f.exos || []).map((x, i) => ({ x, i })).filter((o) => o.x.fait);
+  const telLien = f.tel ? `tel:${f.tel.replace(/[^0-9+]/g, '')}` : '';
+  const carte = f.adresse ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(f.adresse)}` : '';
+  const ligneExo = ({ x, i }) => `<div class="exo-eleve ${x.fait ? 'fait' : ''}"><button class="ee-info" onclick="ouvrirExoEleve('${f.id}', ${i})"><b>${esc(x.titre)}</b>
+      <span>${MATIERES[x.matiere].nom} · ${esc(x.chapitre)} · mis de côté le ${dateLongue(x.le)}</span>${x.note ? `<span class="ee-note">« ${esc(x.note)} »</span>` : ''}</button>
+      <div class="ee-actions">${x.fait ? `<button onclick="exoFait('${f.id}', ${i}, false)" aria-label="À refaire">↩️</button>` : `<button onclick="exoFait('${f.id}', ${i}, true)" aria-label="Réussi">✅</button>`}<button onclick="retirerExoEleve('${f.id}', ${i})" aria-label="Retirer">✖</button></div></div>`;
+  const h = `<div class="fiche-tete"><span class="initiale grande">${esc(f.nom.charAt(0).toUpperCase())}</span><div><h2>${esc(f.nom)}</h2>
+      <div class="sous" style="margin:0">${[f.classe ? NOM_NIVEAU[f.classe] || f.classe : '', f.matiere].filter(Boolean).map(esc).join(' · ') || 'Classe non renseignée'}</div></div></div>
+    <div class="infos-fiche">
+      ${f.adresse ? `<div>📍 ${esc(f.adresse)}</div>` : ''}${f.tel ? `<div>📞 ${esc(f.tel)}</div>` : ''}${f.tarif ? `<div>🏷️ ${eur(Number(f.tarif))} le cours</div>` : ''}
+      ${f.notes ? `<div class="notes-fiche">📝 ${esc(f.notes).replace(/\n/g, '<br>')}</div>` : ''}
+    </div>
+    <div class="rangee">${telLien ? `<a class="btn petit" href="${telLien}" style="text-decoration:none">📞 Appeler</a>` : ''}${carte ? `<a class="btn petit" href="${carte}" target="_blank" rel="noopener" style="text-decoration:none">🗺️ Itinéraire</a>` : ''}<button class="btn petit" onclick="aller('#/eleve/${f.id}/modifier')">✏️ Modifier</button></div>
+    <h3 class="sous-titre">📌 Exercices à refaire</h3>
+    ${aRefaire.length ? aRefaire.map(ligneExo).join('') : `<p class="vide">Aucun pour l’instant. Sous un exercice, appuie sur « 👤 Élève » pour le mettre de côté ici.</p>`}
+    ${refaits.length ? `<details class="refaits"><summary>Déjà refaits (${refaits.length})</summary>${refaits.map(ligneExo).join('')}</details>` : ''}
+    <h3 class="sous-titre">Cours</h3>
+    <button class="btn vert petit" onclick="nouveauCoursPour('${f.id}')">➕ Nouveau cours avec ${esc(f.nom.split(' ')[0])}</button>
+    ${avenir.length ? `<div class="titre-section">À venir</div>${avenir.map((c) => ligneCours(c, true)).join('')}` : ''}
+    ${passes.length ? `<div class="titre-section">Derniers cours${du ? ` · reste ${eur(du)} à régler` : ''}</div>${passes.map((c) => ligneCours(c, true)).join('')}` : ''}`;
+  return classeur('eleves', h, 'Fiche élève', '#/agenda/eleves');
+});
+window.ouvrirExoEleve = (fid, i) => { const f = fiches.find((x) => x.id === fid); courant = { ...f.exos[i], corrige: false }; aller('#/exo'); };
+window.exoFait = (fid, i, v) => { const f = fiches.find((x) => x.id === fid); f.exos[i].fait = v; sauver(); toast(v ? '✅ Bravo, exercice réussi !' : '📌 Remis à refaire'); rendre(); };
+window.retirerExoEleve = async (fid, i) => {
+  if (!(await demander('Retirer cet exercice de la fiche ?', [{ texte: 'Oui, retirer', val: true, coul: 'rouge' }, { texte: 'Annuler', val: false }]))) return;
+  const f = fiches.find((x) => x.id === fid); f.exos.splice(i, 1); sauver(); rendre();
+};
+let pourEleve = null;
+window.nouveauCoursPour = (fid) => { pourEleve = fid; aller('#/cours/nouveau'); };
+
+let brouillonFiche = null;
+route(/^#\/eleve\/nouveau$/, () => { brouillonFiche = { id: null, nom: '', classe: '', matiere: 'Maths', adresse: '', tel: '', tarif: '', notes: '', exos: [] }; return formulaireFiche('Nouvel élève', '#/agenda/eleves'); });
+route(/^#\/eleve\/([a-z0-9]+)\/modifier$/, (id) => { const f = fiches.find((x) => x.id === id); if (!f) { aller('#/agenda/eleves'); return ''; } brouillonFiche = { ...f }; return formulaireFiche('Modifier la fiche', `#/eleve/${id}`); });
+function formulaireFiche(titre, ret) {
+  const b = brouillonFiche;
+  return barre(titre, ret) + `<div class="carte">
+    <label class="champ">👤 Prénom et nom<input id="e-nom" value="${esc(b.nom)}" autocomplete="off"></label>
+    <div class="champ">🎒 Classe<div class="choix" data-champ="classe">${NIVEAUX.map((n) => `<button type="button" class="${b.classe === n ? 'actif' : ''}" data-v="${n}" onclick="choisirFiche('classe', '${n}')">${NOM_NIVEAU[n]}</button>`).join('')}</div></div>
+    <div class="champ">📚 Matière<div class="choix" data-champ="matiere">${['Maths', 'Physique', 'Maths + Physique'].map((m) => `<button type="button" class="${b.matiere === m ? 'actif' : ''}" data-v="${m}" onclick="choisirFiche('matiere', '${m}')">${m}</button>`).join('')}</div></div>
+    <label class="champ">📍 Adresse<input id="e-adresse" value="${esc(b.adresse)}"></label>
+    <label class="champ">📞 Téléphone <span class="aide">De l’élève ou des parents</span><input id="e-tel" type="tel" value="${esc(b.tel)}"></label>
+    <label class="champ">🏷️ Tarif habituel du cours (€)<input id="e-tarif" type="number" inputmode="decimal" min="0" value="${esc(b.tarif)}"></label>
+    <label class="champ">📝 Notes <span class="aide">Points faibles, chapitres vus, contrôles à venir…</span><textarea id="e-notes">${esc(b.notes)}</textarea></label>
+  </div>
+  <button class="btn vert" onclick="enregistrerFiche()">✅ Enregistrer</button>
+  ${b.id ? `<button class="btn rouge" style="margin-top:12px" onclick="supprimerFiche('${b.id}')">🗑️ Supprimer cette fiche</button>` : ''}`;
+}
+window.choisirFiche = (champ, v) => { brouillonFiche[champ] = brouillonFiche[champ] === v && champ === 'classe' ? '' : v; document.querySelectorAll(`.choix[data-champ="${champ}"] button`).forEach((b) => b.classList.toggle('actif', b.dataset.v === brouillonFiche[champ])); };
+window.enregistrerFiche = () => {
+  const b = brouillonFiche; const ancien = b.nom;
+  Object.assign(b, { nom: $('#e-nom').value.trim(), adresse: $('#e-adresse').value.trim(), tel: $('#e-tel').value.trim(), tarif: $('#e-tarif').value, notes: $('#e-notes').value.trim() });
+  if (!b.nom) { toast('✋ Écris le nom de l’élève'); return; }
+  const doublon = fiches.find((x) => x.nom.toLowerCase() === b.nom.toLowerCase() && x.id !== b.id);
+  if (doublon) { toast('✋ Il y a déjà une fiche à ce nom'); return; }
+  if (b.id) { const i = fiches.findIndex((x) => x.id === b.id); const vieuxNom = fiches[i].nom; fiches[i] = { ...b }; if (vieuxNom !== b.nom) cours.forEach((c) => { if (c.eleve === vieuxNom) c.eleve = b.nom; }); }
+  else { b.id = uid(); fiches.push({ ...b }); }
+  sauver(); toast('✅ Fiche enregistrée'); aller(`#/eleve/${b.id}`);
+};
+window.supprimerFiche = async (id) => {
+  const f = fiches.find((x) => x.id === id);
+  if (!(await demander(`Supprimer la fiche de <b>${esc(f.nom)}</b> ? Ses cours restent dans le planning.`, [{ texte: 'Oui, supprimer', val: true, coul: 'rouge' }, { texte: 'Annuler', val: false }]))) return;
+  fiches = fiches.filter((x) => x.id !== id); sauver(); aller('#/agenda/eleves');
+};
 
 // --- Formulaire de cours ---
 function eleves() {
   const m = {};
-  cours.slice().sort(triCours).forEach((c) => { m[c.eleve] = c; });
-  return m; // dernier cours de chaque élève
+  cours.slice().sort(triCours).forEach((c) => { m[c.eleve] = { duree: c.duree }; });
+  fiches.forEach((f) => { m[f.nom] = { ...(m[f.nom] || {}), lieu: f.adresse, prix: f.tarif, matiere: f.matiere }; });
+  return m;
 }
 let brouillon = null;
 route(/^#\/cours\/nouveau(?:\/(\d{4}-\d\d-\d\d))?$/, (date) => {
   brouillon = { id: null, eleve: '', date: date || aujourdhui(), heure: '17:00', duree: 60, lieu: '', matiere: 'Maths', prix: '', notes: '', repeter: 0 };
-  return formulaireCours('Nouveau cours');
+  const f = pourEleve && fiches.find((x) => x.id === pourEleve); pourEleve = null;
+  if (f) Object.assign(brouillon, { eleve: f.nom, lieu: f.adresse || '', prix: f.tarif || '', matiere: f.matiere || 'Maths' });
+  return formulaireCours('Nouveau cours', f ? `#/eleve/${f.id}` : '#/agenda');
 });
 route(/^#\/cours\/([a-z0-9]+)\/modifier$/, (id) => {
   const c = cours.find((x) => x.id === id); if (!c) return aller('#/agenda');
@@ -217,7 +336,7 @@ function formulaireCours(titre, ret = '#/agenda') {
       const d = el[e.target.value]; if (!d || brouillon.id) return;
       if (!$('#f-lieu').value) $('#f-lieu').value = d.lieu || '';
       if (!$('#f-prix').value && d.prix) $('#f-prix').value = d.prix;
-      if (d.matiere) choisir('matiere', d.matiere);
+      if (d.matiere && ['Maths', 'Physique', 'Maths + Physique'].includes(d.matiere)) choisir('matiere', d.matiere);
       if (d.duree) choisir('duree', d.duree);
     });
   });
@@ -248,6 +367,7 @@ window.enregistrerCours = () => {
   if (!b.eleve) { toast("✋ Écris le nom de l'élève"); $('#f-eleve').focus(); return; }
   if (!b.date) { toast('✋ Choisis le jour'); return; }
   const { repeter, ...donnees } = b;
+  ficheDe(b.eleve, b); // crée ou complète la fiche de l'élève
   if (b.id) {
     const i = cours.findIndex((c) => c.id === b.id); cours[i] = { ...cours[i], ...donnees };
     sauver(); toast('✅ Cours modifié'); semaine = lundiDe(b.date); aller('#/agenda'); return;
@@ -273,6 +393,7 @@ route(/^#\/cours\/([a-z0-9]+)$/, (id) => {
   <div class="pile">
     <button class="btn" onclick="choisirPaiement('${c.id}')">${bourse(statut(c), 30)} Noter un paiement</button>
     ${carte ? `<a class="btn" href="${carte}" target="_blank" rel="noopener" style="text-decoration:none">🗺️ Voir l'adresse sur la carte</a>` : ''}
+    ${fiches.find((f) => f.nom === c.eleve) ? `<button class="btn" onclick="aller('#/eleve/${fiches.find((f) => f.nom === c.eleve).id}')">👤 Fiche de ${esc(c.eleve)}</button>` : ''}
     <button class="btn" onclick="aller('#/cours/${c.id}/modifier')">✏️ Modifier</button>
     <button class="btn" onclick="dupliquer('${c.id}')">📋 Même cours la semaine suivante</button>
     <button class="btn rouge" onclick="supprimerCours('${c.id}')">🗑️ Supprimer</button>
@@ -345,8 +466,9 @@ route(/^#\/exo$/, () => {
   ensuite(() => {
     $('#actions').innerHTML = `<div class="barre-actions"><div class="inner">
       <button class="btn bleu" onclick="autreExo()"><span class="e">🔄</span>Un autre</button>
-      <button class="btn" onclick="garderExo()"><span class="e">${garde ? '⭐' : '☆'}</span>${garde ? 'Favori' : 'Favori'}</button>
-      <button class="btn" onclick="ajouterFeuille()"><span class="e">📄</span>${dansFeuille ? 'Dans la feuille' : 'Ajouter à la feuille'}</button>
+      <button class="btn" onclick="garderExo()"><span class="e">${garde ? '⭐' : '☆'}</span>Favori</button>
+      <button class="btn" onclick="pourUnEleve()"><span class="e">👤</span>Élève</button>
+      <button class="btn" onclick="ajouterFeuille()"><span class="e">📄</span>${dansFeuille ? 'Dans la feuille' : 'Feuille'}</button>
       <button class="btn" onclick="imprimerExo()"><span class="e">🖨️</span>Imprimer</button>
     </div></div>`;
   });
@@ -365,6 +487,24 @@ window.garderExo = () => {
   const i = favoris.findIndex((f) => f.cle === courant.cle);
   if (i >= 0) { favoris.splice(i, 1); toast('Retiré des favoris'); } else { favoris.unshift({ ...courant, corrige: false, le: aujourdhui() }); toast('⭐ Ajouté aux favoris'); }
   sauver(); rendre();
+};
+window.pourUnEleve = () => {
+  const l = fiches.slice().sort((a, b) => a.nom.localeCompare(b.nom));
+  const v = document.createElement('div'); v.className = 'voile';
+  v.innerHTML = `<div class="fenetre"><p>📌 Mettre cet exercice de côté pour le refaire avec…</p>
+    ${l.length ? `<div class="pile choix-eleves">${l.map((f) => `<button class="btn petit" data-id="${f.id}">${esc(f.nom)}${f.classe ? ' · ' + (NOM_NIVEAU[f.classe] || f.classe) : ''}</button>`).join('')}</div>
+    <label class="champ">Petite note (facultatif)<input id="note-exo" placeholder="ex. : bloqué à la question 3"></label>` : '<p class="vide">Aucun élève pour l’instant : ajoute-en un dans l’organiseur.</p>'}
+    <button class="btn leger" data-id="">Annuler</button></div>`;
+  v.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (e.target === v) return v.remove(); if (!b) return;
+    if (b.dataset.id) {
+      const f = fiches.find((x) => x.id === b.dataset.id); f.exos = f.exos || [];
+      f.exos.unshift({ ...courant, corrige: false, cle: uid(), le: aujourdhui(), note: $('#note-exo', v).value.trim(), fait: false });
+      sauver(); toast(`📌 Mis de côté pour ${f.nom}`);
+    }
+    v.remove();
+  });
+  document.body.appendChild(v);
 };
 window.ajouterFeuille = () => {
   if (feuille.some((f) => f.cle === courant.cle)) { aller('#/feuille'); return; }

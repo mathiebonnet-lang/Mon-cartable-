@@ -94,7 +94,7 @@ table.tab { border-collapse: collapse; margin: 10px 0; } table.tab td, table.tab
 table.mat { display: inline-table; border-left: 2px solid; border-right: 2px solid; border-radius: 6px; vertical-align: middle; margin: 0 4px; }
 table.mat td { padding: 2px 10px; text-align: center; }
 .barre-actions { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(246,243,238,.96); padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); box-shadow: 0 -2px 10px rgba(0,0,0,.08); z-index: 20; }
-.barre-actions .inner { max-width: 900px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.barre-actions .inner { max-width: 900px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .barre-actions .btn { min-height: 62px; font-size: .95rem; flex-direction: column; gap: 0; padding: 6px; }
 .barre-actions .btn .e { font-size: 1.5rem; }
 
@@ -178,3 +178,43 @@ table.mat td { padding: 2px 10px; text-align: center; }
 .choix-paie.actif { outline: 3px solid #6b4226; }
 .ligne-paie { display: flex; align-items: center; gap: 10px; }
 .gros .ico svg { display: block; }
+
+/* Organiseur : classeur à intercalaires */
+:root { --int-planning: #5f8a6a; --int-eleves: #4a7396; --int-comptes: #b9813f; }
+.classeur { margin-top: 6px; }
+.intercalaires { display: flex; gap: 6px; padding: 0 10px 0 46px; }
+.intercalaire { flex: 1; min-height: 60px; border: none; border-radius: 16px 16px 0 0; color: #fff; font-weight: 800; font-size: 1.1rem; cursor: pointer; transform: translateY(8px); opacity: .72; transition: transform .2s, opacity .2s; box-shadow: 0 -2px 6px rgba(0,0,0,.08); }
+.intercalaire.actif { transform: none; opacity: 1; }
+.int-planning { background: var(--int-planning); } .int-eleves { background: var(--int-eleves); } .int-comptes { background: var(--int-comptes); }
+.page .btn.vert { background: var(--coul-vol); }
+.page { position: relative; background: #fffdf8; border-radius: 6px 18px 18px 18px; box-shadow: 0 6px 18px rgba(60,40,20,.15); padding: 18px 16px 22px 58px; min-height: 60vh; border-top: 8px solid var(--coul-vol); }
+.vol-planning { --coul-vol: var(--int-planning); } .vol-eleves { --coul-vol: var(--int-eleves); } .vol-comptes { --coul-vol: var(--int-comptes); }
+.page::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 40px; border-radius: 6px 0 0 18px; background: radial-gradient(circle at 20px 40px, #e7dcc8 8px, #cdbb9c 9px, transparent 10px) 0 0 / 40px 110px repeat-y, #f3ebdc; }
+.page::after { content: ""; position: absolute; left: 46px; top: 0; bottom: 0; width: 2px; background: #eab8ab; }
+.page .jour { box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.titre-page { margin: 0 0 12px; font-size: 1.25rem; color: var(--coul-vol); }
+.sous-titre { margin: 24px 0 10px; font-size: 1.15rem; color: var(--coul-vol); }
+/* Comptes */
+.barres { display: grid; gap: 10px; }
+.barre-mois { display: grid; grid-template-columns: 7.5em 1fr 6.5em; align-items: center; gap: 10px; }
+.barre-mois .b { height: 26px; background: #f1e8d8; border-radius: 8px; overflow: hidden; display: block; }
+.barre-mois .b span { display: block; height: 100%; background: var(--int-comptes); border-radius: 8px; min-width: 2px; }
+.barre-mois .v { font-weight: 800; text-align: right; } .barre-mois .v small { display: block; font-weight: 400; color: var(--gris); font-size: .75rem; }
+.total-du { background: #f7ead7; color: #8a5a20; }
+/* Élèves */
+.liste-eleves { display: grid; gap: 10px; margin-top: 14px; }
+.fiche-btn { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; background: #fff; border: 1px solid #ece3d3; border-radius: 16px; padding: 12px 14px; cursor: pointer; min-height: 76px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.fb-txt { flex: 1; display: flex; flex-direction: column; } .fb-txt span { color: var(--gris); font-size: .9rem; } .fb-txt .prochain { color: var(--int-planning); font-weight: 600; }
+.initiale { width: 50px; height: 50px; flex-shrink: 0; border-radius: 50%; background: var(--int-eleves); color: #fff; font-weight: 800; font-size: 1.4rem; display: flex; align-items: center; justify-content: center; }
+.initiale.grande { width: 64px; height: 64px; font-size: 1.8rem; }
+.pastille-exo { background: #fdf0e1; color: #a5561a; border-radius: 999px; padding: 4px 10px; font-weight: 700; font-size: .9rem; }
+.fiche-tete { display: flex; align-items: center; gap: 14px; } .fiche-tete h2 { margin: 0; }
+.infos-fiche { margin: 14px 0; display: grid; gap: 6px; } .notes-fiche { background: #fbf6ec; border-radius: 10px; padding: 10px 12px; }
+.exo-eleve { display: flex; align-items: stretch; background: #fff; border: 1px solid #ece3d3; border-radius: 14px; margin: 8px 0; overflow: hidden; }
+.exo-eleve.fait { opacity: .65; }
+.ee-info { flex: 1; text-align: left; background: none; border: none; padding: 10px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.ee-info span { color: var(--gris); font-size: .85rem; } .ee-info .ee-note { color: #a5561a; font-style: italic; }
+.ee-actions { display: flex; } .ee-actions button { width: 58px; border: none; border-left: 1px solid #ece3d3; background: #fbf7ef; font-size: 1.3rem; cursor: pointer; }
+.refaits summary { cursor: pointer; color: var(--gris); font-weight: 700; padding: 10px 0; min-height: 44px; }
+.choix-eleves { max-height: 46vh; overflow: auto; margin-bottom: 8px; }
+@media (max-width: 560px) { .page { padding-left: 50px; } .intercalaires { padding-left: 40px; } .intercalaire { font-size: .95rem; } .barre-mois { grid-template-columns: 5.5em 1fr 5.5em; } }
