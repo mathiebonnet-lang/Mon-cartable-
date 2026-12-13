@@ -678,8 +678,6 @@ function codeFaible(c) {
   if (/^(\d)\1+$/.test(c)) return 'Évite les codes avec un seul chiffre répété.';
   const suite = (pas) => [...c].every((x, i) => i === 0 || (+x - +c[i - 1] + 10) % 10 === (pas + 10) % 10);
   if (suite(1) || suite(-1)) return 'Évite les suites comme 12345678 ou 87654321.';
-  const j = +c.slice(0, 2), m = +c.slice(2, 4), a = +c.slice(4);
-  if (j >= 1 && j <= 31 && m >= 1 && m <= 12 && a >= 1900 && a <= 2099) return 'Évite les dates (comme une date de naissance) : elles se devinent facilement.';
   return '';
 }
 // Fenêtre de saisie du code (pavé numérique). deuxFois : création du code (8 chiffres, confirmé) ; sinon saisie libre de 4 à 8 chiffres.
