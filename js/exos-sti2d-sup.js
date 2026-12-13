@@ -131,7 +131,7 @@ exo({ id: 's1-rallonge-joule', matiere: 'physique', niveaux: ['1re-STI2D', '1re'
 exo({ id: 's1-photovoltaique', matiere: 'physique', niveaux: ['1re-STI2D', 'Tle-STI2D'], chapitre: 'Énergie électrique', titre: 'Les panneaux solaires du toit',
   gen() {
     const n = pick([6, 8, 10, 12]); const S = 1.7; const eta = pick([0.18, 0.2, 0.21]); const Hs = pick([1100, 1300, 1500]); const conso = pick([3500, 4500, 6000]);
-    const Pc = n * S * 1000 * eta; const E = (Pc / 1000) * Hs * 0.85; const part = Math.min(100, (E / conso) * 100);
+    const Pc = n * S * 1000 * eta; const E = (Pc / 1000) * Hs * 0.85; const part = (E / conso) * 100;
     return {
       contexte: `On installe ${n} panneaux photovoltaïques de ${fr(S)} m² chacun, de rendement ${fr(eta * 100)} %. Dans la région, l’équivalent de ${fr(Hs)} heures par an à 1 000 W/m² est reçu. On compte 15 % de pertes (onduleur, câbles, chaleur). La maison consomme ${fr(conso)} kWh par an.`,
       question: 'Quelle est la puissance crête de l’installation ? Quelle énergie produit-elle par an ? Quelle part de la consommation couvre-t-elle ?',
@@ -139,7 +139,7 @@ exo({ id: 's1-photovoltaique', matiere: 'physique', niveaux: ['1re-STI2D', 'Tle-
         { q: 'Surface totale ?', r: `${n} × ${fr(S)} = ${fr(n * S, 1)} m²` },
         { q: 'Puissance crête (sous 1 000 W/m²) ?', r: `${fr(n * S, 1)} × 1 000 × ${fr(eta)} ≈ ${fr(Pc, 0)} W ≈ ${fr(Pc / 1000, 2)} kWc` },
         { q: 'Énergie produite par an ?', r: `${fr(Pc / 1000, 2)} × ${fr(Hs)} × 0,85 ≈ ${fr(E, 0)} kWh` },
-        { q: 'Part de la consommation couverte ?', r: `${fr(E, 0)} ÷ ${fr(conso)} ≈ ${fr(part, 0)} %` },
+        { q: 'Part de la consommation couverte ?', r: `${fr(E, 0)} ÷ ${fr(conso)} ≈ ${fr(part, 0)} %` + (part > 100 ? ' : la production dépasse la consommation sur l’année (le surplus peut être revendu).' : '') },
       ],
       reponse: `≈ ${fr(Pc / 1000, 2)} kWc ; ≈ ${fr(E, 0)} kWh/an ; ≈ ${fr(part, 0)} % des besoins.`,
     };
