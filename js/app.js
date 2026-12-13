@@ -647,14 +647,14 @@ route(/^#\/reglages$/, () => barre('Réglages') + `<div class="carte">
   </div>
   <div class="carte"><h2>📸 Proposer un exercice</h2><p class="sous">Un exercice papier te plaît ? Prends-le en photo et envoie-le à Mathilda : il pourra être ajouté à l’appli, avec des nombres qui changent.</p>
   <label class="btn" style="cursor:pointer">📸 Prendre l’exercice en photo<input type="file" accept="image/*" capture="environment" style="display:none" onchange="proposerExo(this)"></label></div>
-  <div class="carte"><h2>💾 Sauvegarde</h2><p class="sous">Tout (cours, élèves, paiements, exercices gardés) est rangé uniquement dans cette tablette. Pour ne rien perdre (changement de tablette…), envoie-toi une copie de temps en temps, par exemple par mail. Elle est protégée par un code à 4 chiffres que tu choisis.</p>
+  <div class="carte"><h2>💾 Sauvegarde</h2><p class="sous">Tout (cours, élèves, paiements, exercices gardés) est rangé uniquement dans cette tablette. Pour ne rien perdre (changement de tablette…), envoie-toi une copie de temps en temps, par exemple par mail. Elle est protégée par un code à 8 chiffres que tu choisis.</p>
   <div class="pile"><button class="btn" onclick="exporter()">💾 Envoyer une copie de sauvegarde</button>${reglages.derniereSauvegarde ? `<p class="sous">Dernière copie : ${dateLongue(reglages.derniereSauvegarde)}</p>` : ''}
   <label class="btn" style="cursor:pointer">📂 Remettre une sauvegarde<input type="file" accept=".json,application/json" style="display:none" onchange="importer(this.files[0])"></label></div></div>
   <div class="carte"><p class="sous">Scholadom — fait avec ❤️ par Mathilda pour Noël 2026.<br>${EXOS.length} modèles d'exercices.</p></div>`);
 window.taille = (v) => { reglages.taille = v; sauver(); appliquerTaille(); rendre(); };
 function appliquerTaille() { document.documentElement.className = reglages.taille === 'normal' ? '' : reglages.taille; }
 // --- Sauvegarde protégée par un code à 4 chiffres (PBKDF2 + AES-GCM) ---
-// Le code empêche de lire le fichier par simple curiosité ; un code à 4 chiffres reste un petit verrou.
+// Code à 8 chiffres à l'export ; à l'import on accepte 4 à 8 chiffres (anciennes sauvegardes à 4 chiffres).
 const ITERATIONS = 600000;
 const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
 const deb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
@@ -673,20 +673,31 @@ async function dechiffrer(d, code) {
   const clair = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deb64(d.iv) }, cle, deb64(d.donnees));
   return JSON.parse(new TextDecoder().decode(clair));
 }
-// Fenêtre de saisie du code (pavé numérique). deuxFois : demande une confirmation.
+// Refuse les codes trop faciles à deviner (renvoie un message, ou '' si le code convient)
+function codeFaible(c) {
+  if (/^(\d)\1+$/.test(c)) return 'Évite les codes avec un seul chiffre répété.';
+  const suite = (pas) => [...c].every((x, i) => i === 0 || (+x - +c[i - 1] + 10) % 10 === (pas + 10) % 10);
+  if (suite(1) || suite(-1)) return 'Évite les suites comme 12345678 ou 87654321.';
+  const j = +c.slice(0, 2), m = +c.slice(2, 4), a = +c.slice(4);
+  if (j >= 1 && j <= 31 && m >= 1 && m <= 12 && a >= 1900 && a <= 2099) return 'Évite les dates (comme une date de naissance) : elles se devinent facilement.';
+  return '';
+}
+// Fenêtre de saisie du code (pavé numérique). deuxFois : création du code (8 chiffres, confirmé) ; sinon saisie libre de 4 à 8 chiffres.
 function demanderCode(titre, aide, deuxFois) {
   return new Promise((res) => {
     const v = document.createElement('div'); v.className = 'voile';
-    const champ = (id, lab) => `<label class="champ">${lab}<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" style="font-size:1.6rem;letter-spacing:.5em;text-align:center"></label>`;
+    const champ = (id, lab) => `<label class="champ">${lab}<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" style="font-size:1.6rem;letter-spacing:.35em;text-align:center"></label>`;
     v.innerHTML = `<div class="fenetre"><p>${titre}</p>${aide ? `<p class="sous" style="font-size:1rem">${aide}</p>` : ''}
-      ${champ('code-1', 'Code à 4 chiffres')}${deuxFois ? champ('code-2', 'Retape le code') : ''}
+      ${champ('code-1', deuxFois ? 'Code à 8 chiffres' : 'Code')}${deuxFois ? champ('code-2', 'Retape le code') : ''}
       <p id="code-err" class="sous" style="color:#b3261e;font-size:1rem;margin:8px 0 0;min-height:1.2em"></p>
       <div class="pile"><button class="btn vert" data-a="ok">Valider</button><button class="btn leger" data-a="non">Annuler</button></div></div>`;
     const fin = (val) => { v.remove(); res(val); };
     v.addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (e.target === v || (b && b.dataset.a === 'non')) return fin(null); if (!b) return;
       const c1 = $('#code-1', v).value.trim(); const c2 = deuxFois ? $('#code-2', v).value.trim() : c1; const err = $('#code-err', v);
-      if (!/^\d{4}$/.test(c1)) { err.textContent = 'Le code doit faire exactement 4 chiffres.'; return; }
+      if (deuxFois && !/^\d{8}$/.test(c1)) { err.textContent = 'Le code doit faire exactement 8 chiffres.'; return; }
+      if (!deuxFois && !/^\d{4,8}$/.test(c1)) { err.textContent = 'Tape les chiffres du code.'; return; }
+      if (deuxFois && codeFaible(c1)) { err.textContent = codeFaible(c1); return; }
       if (c1 !== c2) { err.textContent = 'Les deux codes ne sont pas identiques.'; return; }
       fin(c1);
     });
