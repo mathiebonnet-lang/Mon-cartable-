@@ -57,7 +57,7 @@ exo({ id: 'p-lumiere', matiere: 'physique', niveaux: ['4e', '3e', '2nde'], chapi
     };
   } });
 
-exo({ id: 'p-loi-ohm', matiere: 'physique', niveaux: ['4e', '3e', '1re', 'STI2D'], chapitre: 'Électricité', titre: "Loi d'Ohm",
+exo({ id: 'p-loi-ohm', matiere: 'physique', niveaux: ['4e', '3e', '1re'], chapitre: 'Électricité', titre: "Loi d'Ohm",
   gen() {
     const R = pick([47, 100, 150, 220, 330, 470, 1000]); const U = pick([4.5, 6, 9, 12]); const I = U / R;
     const U2 = pick([3, 5, 7.5]); const I2mA = pick([15, 20, 25, 30, 50]); const R2 = U2 / (I2mA / 1000);
@@ -110,7 +110,7 @@ exo({ id: 'p-energie-cinetique', matiere: 'physique', niveaux: ['3e', '2nde', '1
     };
   } });
 
-exo({ id: 'p-energie-electrique', matiere: 'physique', niveaux: ['3e', '2nde', 'STI2D'], chapitre: 'Énergie électrique', titre: 'La facture d’électricité',
+exo({ id: 'p-energie-electrique', matiere: 'physique', niveaux: ['3e', '2nde'], chapitre: 'Énergie électrique', titre: 'La facture d’électricité',
   gen() {
     const appareils = shuffle([['un radiateur', 1500, 6], ['un four', 2400, 1], ['une télévision', 120, 4], ['un ordinateur', 200, 5], ['un sèche-cheveux', 1800, 0.25], ['un aspirateur', 800, 0.5]]).slice(0, 3);
     const prix = pick([0.2, 0.22, 0.25, 0.27]); const E = appareils.map(([, P, h]) => (P / 1000) * h); const Et = E.reduce((a, b) => a + b, 0);
@@ -201,7 +201,7 @@ exo({ id: 'p-gravitation', matiere: 'physique', niveaux: ['2nde', 'Tle'], chapit
   } });
 
 // ---------- 1re ----------
-exo({ id: 'p-ondes', matiere: 'physique', niveaux: ['1re', '2nde', 'STI2D'], chapitre: 'Ondes', titre: 'Le sonar du bateau',
+exo({ id: 'p-ondes', matiere: 'physique', niveaux: ['1re', '2nde'], chapitre: 'Ondes', titre: 'Le sonar du bateau',
   gen() {
     const v = 1500; const t = pick([0.04, 0.08, 0.12, 0.2, 0.4]); const d = (v * t) / 2; const f = pick([20000, 40000, 50000, 200000]); const lam = v / f;
     return {
@@ -309,7 +309,7 @@ exo({ id: 'p-ph', matiere: 'physique', niveaux: ['Tle', '1re'], chapitre: 'Acide
     };
   } });
 
-exo({ id: 'p-rc', matiere: 'physique', niveaux: ['Tle', 'STI2D', 'Sup'], chapitre: 'Circuit RC', titre: 'Charge d’un condensateur',
+exo({ id: 'p-rc', matiere: 'physique', niveaux: ['Tle', 'Sup'], chapitre: 'Circuit RC', titre: 'Charge d’un condensateur',
   gen() {
     const R = pick([1, 2.2, 4.7, 10, 47]) * 1000; const C = pick([1, 10, 22, 47, 100]) * 1e-6; const E = pick([5, 6, 9, 12]); const tau = R * C; const t = pick([0.5, 1, 2, 3]) * tau;
     const u = E * (1 - Math.exp(-t / tau));
@@ -402,7 +402,7 @@ exo({ id: 'p-ressort', matiere: 'physique', niveaux: ['Sup', 'Tle'], chapitre: '
   } });
 
 // ---------- STI2D (spécifique) ----------
-exo({ id: 'p-sti2d-rendement', matiere: 'physique', niveaux: ['STI2D', '1re'], chapitre: 'Énergie et rendement', titre: 'Rendement d’un moteur électrique',
+exo({ id: 'p-sti2d-rendement', matiere: 'physique', niveaux: ['1re'], chapitre: 'Énergie et rendement', titre: 'Rendement d’un moteur électrique',
   gen() {
     const U = pick([12, 24, 48, 230]); const I = pick([2, 3.5, 5, 8]); const eta = pick([0.7, 0.75, 0.8, 0.85, 0.9]); const t = pick([10, 20, 30, 45]);
     const Pa = U * I; const Pu = Pa * eta; const Pp = Pa - Pu; const E = (Pu * t * 60) / 1000;
@@ -421,7 +421,7 @@ exo({ id: 'p-sti2d-rendement', matiere: 'physique', niveaux: ['STI2D', '1re'], c
     };
   } });
 
-exo({ id: 'p-sti2d-alternatif', matiere: 'physique', niveaux: ['STI2D'], chapitre: 'Courant alternatif', titre: 'Tension du secteur',
+exo({ id: 'p-sti2d-alternatif', matiere: 'physique', niveaux: [], chapitre: 'Courant alternatif', titre: 'Tension du secteur',
   gen() {
     const Ueff = 230; const f = 50; const Um = Ueff * Math.SQRT2; const T = 1 / f; const P = pick([1000, 1500, 2000, 2200]); const Ieff = P / Ueff;
     return {
@@ -438,7 +438,7 @@ exo({ id: 'p-sti2d-alternatif', matiere: 'physique', niveaux: ['STI2D'], chapitr
     };
   } });
 
-exo({ id: 'p-sti2d-thermique', matiere: 'physique', niveaux: ['STI2D', '1re'], chapitre: 'Énergie thermique', titre: 'Le chauffe-eau',
+exo({ id: 'p-sti2d-thermique', matiere: 'physique', niveaux: ['1re'], chapitre: 'Énergie thermique', titre: 'Le chauffe-eau',
   gen() {
     const V = pick([100, 150, 200]); const Ti = pick([12, 15]); const Tf = pick([55, 60, 65]); const P = pick([1500, 2000, 2400, 3000]); const c = 4180;
     const Q = V * c * (Tf - Ti); const t = Q / P; const prix = 0.25;
@@ -456,6 +456,3 @@ exo({ id: 'p-sti2d-thermique', matiere: 'physique', niveaux: ['STI2D', '1re'], c
     };
   } });
 
-// Maths STI2D : on réutilise des exercices existants pour le niveau STI2D
-['m-second-degre', 'm-derivation-tangente', 'm-suite-arith', 'm-suite-geo', 'm-exp-etude', 'm-ln-placement', 'm-integrale-aire', 'm-complexes', 'm-equa-diff', 'm-evolutions', 'm-probas-cond', 'm-binomiale']
-  .forEach((id) => { const e = EXOS.find((x) => x.id === id); if (e && !e.niveaux.includes('STI2D')) e.niveaux.push('STI2D'); });

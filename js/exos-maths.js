@@ -370,7 +370,7 @@ exo({ id: 'm-factoriser-produit-nul', matiere: 'maths', niveaux: ['3e', '2nde'],
     };
   } });
 
-exo({ id: 'm-thales', matiere: 'maths', niveaux: ['3e'], chapitre: 'Théorème de Thalès', titre: 'La rampe et la poutre',
+exo({ id: 'm-thales', matiere: 'maths', niveaux: ['3e'], chapitre: 'Théorème de Thalès', titre: 'Triangle et droites parallèles',
   gen() {
     const k = pick([new Q(1, 2), new Q(1, 3), new Q(2, 3), new Q(3, 4), new Q(2, 5), new Q(3, 5)]);
     const AB = k.d * rnd(2, 4); const AM = k.val() * AB; const BC = pick([4.5, 6, 7.5, 9, 12]); const MN = BC * k.val();

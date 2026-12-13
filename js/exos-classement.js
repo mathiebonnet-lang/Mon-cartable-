@@ -1,0 +1,22 @@
+// ================= CLASSEMENT : niveaux STI2D et ordre des chapitres =================
+// Exercices communs ajoutés aux niveaux STI2D (programmes de la filière)
+const STI2D = {
+  '1re-STI2D': ['m-second-degre', 'm-derivation-tangente', 'm-suite-arith', 'm-suite-geo', 'm-probas-cond', 'm-produit-scalaire', 'm-evolutions',
+    'p-loi-ohm', 'p-energie-electrique', 'p-ondes', 'p-sti2d-rendement', 'p-sti2d-thermique', 'p-energie-mecanique', 'p-energie-cinetique', 'p-quantite-matiere'],
+  'Tle-STI2D': ['m-exp-etude', 'm-ln-placement', 'm-integrale-aire', 'm-complexes', 'm-equa-diff', 'm-binomiale', 'm-suite-geo',
+    'p-rc', 'p-sti2d-alternatif', 'p-sti2d-rendement', 'p-sti2d-thermique', 'p-ondes'],
+};
+Object.entries(STI2D).forEach(([niv, ids]) => ids.forEach((id) => { const e = EXOS.find((x) => x.id === id); if (e && !e.niveaux.includes(niv)) e.niveaux.push(niv); }));
+
+// Ordre des chapitres (programme officiel) ; les chapitres absents de la liste viennent à la fin
+const ORDRE_CHAPITRES = {
+  maths: ['Nombres décimaux', 'Division euclidienne', 'Fractions', 'Priorités opératoires', 'Nombres relatifs', 'Calcul littéral', 'Puissances', 'Arithmétique',
+    'Équations', 'Inéquations', 'Équations produit nul', 'Systèmes d’équations', 'Proportionnalité', 'Pourcentages', 'Évolutions en pourcentage', 'Durées',
+    'Périmètres et aires', 'Cercle et disque', 'Volumes', 'Angles et triangles', 'Théorème de Pythagore', 'Théorème de Thalès', 'Agrandissement et réduction', 'Trigonométrie',
+    'Fonctions', 'Fonctions affines', 'Vecteurs et repère', 'Équations de droites', 'Statistiques', 'Probabilités',
+    'Second degré', 'Suites', 'Dérivation', 'Fonction exponentielle', 'Trigonométrie (cercle)', 'Produit scalaire', 'Probabilités conditionnelles', 'Variables aléatoires',
+    'Limites et continuité', 'Fonction logarithme', 'Intégrales', 'Équations différentielles', 'Dénombrement', 'Loi binomiale', 'Géométrie dans l’espace', 'Nombres complexes',
+    'Intégration par parties', 'Matrices'],
+  physique: [],
+};
+const rangChapitre = (mat, chap) => { const i = (ORDRE_CHAPITRES[mat] || []).indexOf(chap); return i < 0 ? 999 : i; };

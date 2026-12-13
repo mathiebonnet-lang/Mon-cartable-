@@ -21,7 +21,7 @@ function fr(x, d = 2) {
   return (neg ? '−' : '') + e + (dec ? ',' + dec : '');
 }
 // Montant en euros
-const eur = (x) => { const s = (Math.round(x * 100) / 100).toFixed(2).replace('.', ','); return s.replace(/,00$/, '') + ' €'; };
+const eur = (x) => { const [e, c] = (Math.round(x * 100) / 100).toFixed(2).split('.'); const g = e.replace(/\B(?=(\d{3})+(?!\d))/g, ' '); return (c === '00' ? g : g + ',' + c) + ' €'; };
 // Chiffres significatifs (physique)
 function sig(x, s = 3) {
   if (x === 0) return '0';

@@ -1,8 +1,8 @@
 // ================= APPLICATION =================
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const NIVEAUX = ['6e', '5e', '4e', '3e', '2nde', '1re', 'Tle', 'STI2D', 'Sup'];
-const NOM_NIVEAU = { '6e': '6e', '5e': '5e', '4e': '4e', '3e': '3e', '2nde': 'Seconde', '1re': 'Première', Tle: 'Terminale', STI2D: 'STI2D', Sup: 'Supérieur' };
+const NIVEAUX = ['6e', '5e', '4e', '3e', '2nde', '1re', 'Tle', '1re-STI2D', 'Tle-STI2D', 'Sup'];
+const NOM_NIVEAU = { '6e': '6e', '5e': '5e', '4e': '4e', '3e': '3e', '2nde': 'Seconde', '1re': 'Première', Tle: 'Terminale', '1re-STI2D': '1re STI2D', 'Tle-STI2D': 'Tle STI2D', Sup: 'Supérieur' };
 const ICONE_PI = `<svg viewBox="0 0 64 64" width="70" height="70" aria-hidden="true" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 20 Q14 14 22 14 H54"/><path d="M26 14 Q26 40 16 52"/><path d="M42 14 V46 Q42 52 48 52 Q53 52 55 47"/></svg>`;
 const ICONE_ATOME = `<svg viewBox="0 0 64 64" width="70" height="70" aria-hidden="true" fill="none" stroke="#fff" stroke-width="3"><ellipse cx="32" cy="32" rx="26" ry="10"/><ellipse cx="32" cy="32" rx="26" ry="10" transform="rotate(60 32 32)"/><ellipse cx="32" cy="32" rx="26" ry="10" transform="rotate(-60 32 32)"/><circle cx="32" cy="32" r="4" fill="#fff" stroke="none"/></svg>`;
 const MATIERES = { maths: { nom: 'Maths', ico: ICONE_PI, coul: 'encre-rouge' }, physique: { nom: 'Physique', ico: ICONE_ATOME, coul: 'encre-bleue' } };
@@ -26,7 +26,7 @@ const NOM_CLASSE = { ...NOM_NIVEAU, '1re': '1re', Tle: 'Tle' };
 // « 1re STI2D », « Terminale Générale », « 3e »…
 const classeTxt = (f) => (f.classe ? [NOM_CLASSE[f.classe] || f.classe, f.filiere].filter(Boolean).join(' ') : '');
 // Niveau d'exercices conseillé pour l'élève
-const niveauExos = (f) => (f.filiere === 'STI2D' ? 'STI2D' : f.classe || '');
+const niveauExos = (f) => (f.filiere === 'STI2D' && (f.classe === '1re' || f.classe === 'Tle') ? f.classe + '-STI2D' : f.classe || '');
 fiches.forEach((f) => { if (f.classe === 'STI2D') { f.classe = ''; f.filiere = 'STI2D'; } });
 function ficheDe(nom, depuis) {
   let f = fiches.find((x) => x.nom.toLowerCase() === String(nom).trim().toLowerCase());
@@ -483,9 +483,11 @@ route(/^#\/exos$/, () => barre('Exercices') + `<p class="sous" style="text-align
   <div class="petitsboutons"><button class="btn" onclick="aller('#/favoris')">⭐ Mes favoris</button><button class="btn" onclick="aller('#/feuille')">🖨️ Feuille à imprimer${feuille.length ? ' (' + feuille.length + ')' : ''}</button></div>`);
 
 route(/^#\/exos\/(maths|physique)$/, (mat) => {
-  const niv = NIVEAUX.filter((n) => EXOS.some((e) => e.matiere === mat && e.niveaux.includes(n)));
-  return barre(MATIERES[mat].nom, '#/exos') + `<p class="sous" style="text-align:center">Choisis le niveau</p>
-  <div class="grille">${niv.map((n) => `<button class="btn ${MATIERES[mat].coul}" onclick="aller('#/exos/${mat}/${n}')">${NOM_NIVEAU[n]}</button>`).join('')}</div>`;
+  const groupes = [['Collège', ['6e', '5e', '4e', '3e']], ['Lycée', ['2nde', '1re', 'Tle']], ['Filière STI2D', ['1re-STI2D', 'Tle-STI2D']], ['Après le bac', ['Sup']]];
+  return barre(MATIERES[mat].nom, '#/exos') + `<p class="sous" style="text-align:center">Choisis le niveau</p>` + groupes.map(([t, l]) => {
+    const niv = l.filter((n) => EXOS.some((e) => e.matiere === mat && e.niveaux.includes(n)));
+    return niv.length ? `<div class="chap">${t}</div><div class="grille">${niv.map((n) => `<button class="btn ${MATIERES[mat].coul}" onclick="aller('#/exos/${mat}/${n}')">${NOM_NIVEAU[n]}</button>`).join('')}</div>` : '';
+  }).join('');
 });
 
 route(/^#\/exos\/(maths|physique)\/([^/]+)$/, (mat, niv) => {
@@ -493,7 +495,7 @@ route(/^#\/exos\/(maths|physique)\/([^/]+)$/, (mat, niv) => {
   const chap = {};
   liste.forEach((e) => { (chap[e.chapitre] = chap[e.chapitre] || []).push(e); });
   return barre(`${MATIERES[mat].nom} · ${NOM_NIVEAU[niv]}`, `#/exos/${mat}`) + `<p class="sous" style="text-align:center">Choisis un exercice. Les nombres changent à chaque fois !</p>` +
-    Object.keys(chap).map((c) => `<div class="chap">${c}</div><div class="pile">${chap[c].map((e) => `<button class="btn exo-choix" onclick="nouvelExo('${e.id}', '${niv}')">📝 ${e.titre}</button>`).join('')}</div>`).join('');
+    Object.keys(chap).sort((a, b) => rangChapitre(mat, a) - rangChapitre(mat, b)).map((c) => `<div class="chap">${c}</div><div class="pile">${chap[c].map((e) => `<button class="btn exo-choix" onclick="nouvelExo('${e.id}', '${niv}')">📝 ${e.titre}</button>`).join('')}</div>`).join('');
 });
 
 // Exercice courant
