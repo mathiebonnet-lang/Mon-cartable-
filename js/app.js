@@ -480,9 +480,7 @@ window.supprimerCours = async (id) => {
 // ================= EXERCICES =================
 route(/^#\/exos$/, () => barre('Exercices') + `<p class="sous" style="text-align:center">Choisis la matière</p>
   <div class="rangee">${Object.entries(MATIERES).map(([k, m]) => `<button class="btn ${m.coul} matiere-btn" onclick="aller('#/exos/${k}')"><span class="ico">${m.ico}</span>${m.nom}</button>`).join('')}</div>
-  <div class="petitsboutons"><button class="btn" onclick="aller('#/favoris')">⭐ Mes favoris</button><button class="btn" onclick="aller('#/feuille')">🖨️ Feuille à imprimer${feuille.length ? ' (' + feuille.length + ')' : ''}</button>
-  <label class="btn" style="cursor:pointer">📸 Proposer un exercice<input type="file" accept="image/*" capture="environment" style="display:none" onchange="proposerExo(this)"></label></div>
-  <p class="sous" style="text-align:center;margin-top:14px">Un exercice papier te plaît ? Prends-le en photo : il pourra être ajouté à l’appli, avec des nombres qui changent.</p>`);
+  <div class="petitsboutons"><button class="btn" onclick="aller('#/favoris')">⭐ Mes favoris</button><button class="btn" onclick="aller('#/feuille')">🖨️ Feuille à imprimer${feuille.length ? ' (' + feuille.length + ')' : ''}</button></div>`);
 // --- Proposer un exercice papier (photo envoyée par mail, WhatsApp…) ---
 window.proposerExo = (input) => {
   const photo = input.files && input.files[0]; input.value = ''; if (!photo) return;
@@ -647,6 +645,8 @@ route(/^#\/reglages$/, () => barre('Réglages') + `<div class="carte">
   <div class="champ">🔠 Taille du texte<div class="choix">${[['normal', 'Normal'], ['grand', 'Grand'], ['tres-grand', 'Très grand']].map(([v, t]) => `<button class="${reglages.taille === v ? 'actif' : ''}" onclick="taille('${v}')">${t}</button>`).join('')}</div></div>
   <label class="champ">👋 Mon prénom (affiché sur l'accueil)<input id="r-nom" value="${esc(reglages.nom)}" onchange="reglages.nom=this.value.trim()||'Papa'; sauver(); toast('✅ Enregistré')"></label>
   </div>
+  <div class="carte"><h2>📸 Proposer un exercice</h2><p class="sous">Un exercice papier te plaît ? Prends-le en photo et envoie-le à Mathilda : il pourra être ajouté à l’appli, avec des nombres qui changent.</p>
+  <label class="btn" style="cursor:pointer">📸 Prendre l’exercice en photo<input type="file" accept="image/*" capture="environment" style="display:none" onchange="proposerExo(this)"></label></div>
   <div class="carte"><h2>💾 Sauvegarde</h2><p class="sous">Tout (cours, élèves, paiements, exercices gardés) est rangé uniquement dans cette tablette. Pour ne rien perdre (changement de tablette…), envoie-toi une copie de temps en temps, par exemple par mail.</p>
   <div class="pile"><button class="btn" onclick="exporter()">💾 Envoyer une copie de sauvegarde</button>${reglages.derniereSauvegarde ? `<p class="sous">Dernière copie : ${dateLongue(reglages.derniereSauvegarde)}</p>` : ''}
   <label class="btn" style="cursor:pointer">📂 Remettre une sauvegarde<input type="file" accept=".json,application/json" style="display:none" onchange="importer(this.files[0])"></label></div></div>
