@@ -93,10 +93,10 @@ function ecranCadeau() {
 
 // ---------- Tuto ----------
 const ETAPES = [
-  { route: '#/', texte: () => `Coucou ${esc(reglages.nom)} ! C'est moi, Mathilda 😊<br>Joyeux Noël ! 🎄 Je t'ai fait une appli rien que pour toi, pour alléger ton sac. Je te fais visiter ?`, bouton: 'Oui, on y va !' },
-  { route: '#/', cible: '.gros.agenda', texte: () => "Ici, c'est ton <b>organiseur</b>, comme un classeur avec trois intercalaires : <b>Planning</b>, <b>Élèves</b> et <b>Comptes</b>." },
-  { route: '#/agenda', cible: '.btn.vert', texte: () => "Pour ajouter un cours, appuie sur ce gros bouton vert. Si un cours revient chaque semaine, tu ne l'écris qu'<b>une seule fois</b> !" },
-  { route: '#/agenda', cible: '.int-eleves', texte: () => "Dans <b>Élèves</b>, chaque élève a sa fiche : adresse, téléphone, notes… et les exercices qu'il doit refaire !" },
+  { route: '#/', texte: () => "Salut Papaaa, c'est moiii ! Pour ce Noël 2026, je t'offre ce petit cadeau particulier : <b>Scholadom</b> ! Je te fais une petite démo ? 😁", bouton: 'Oui, on y va !' },
+  { route: '#/', cible: '.gros.agenda', texte: () => "Voici ton <b>Organiseur</b>. Il est composé de 3 volets : <b>Planning</b>, <b>Élèves</b> et <b>Comptes</b>. Allons voir ça plus en détail !" },
+  { route: '#/agenda', cible: '.btn.vert', texte: () => "<b>Planning</b> : comme un agenda classique, tu pourras y renseigner tes heures de cours. Pour les cours hebdomadaires, l'appli les replanifie <b>automatiquement</b> sur les autres semaines." },
+  { route: '#/eleve/demo', ficheDemo: true, cible: '.int-eleves', texte: () => "<b>Élèves</b> : tout professeur a un dossier de suivi de ses élèves ! Ici, tu auras toutes les infos relatives à ton élève : adresse, notes et même les exercices qu'il doit refaire !" },
   { route: '#/agenda', cible: '.int-comptes', texte: () => "Dans <b>Comptes</b>, tu vois ce qui reste à régler. Quand un élève te paie, appuie sur la petite bourse à côté de son cours : pleine = payé, à moitié = avance, vide = pas encore payé." },
   { route: '#/', cible: '.gros.exos', texte: () => "Et là, ce sont les <b>exercices</b> de maths et de physique, de la 6e jusqu'au supérieur. Plus besoin de porter tous tes manuels !" },
   { route: '#/exo', demo: true, cible: '.bascule', texte: () => "Pour chaque exercice, tu choisis : <b>Guidé</b> (plein de petites questions) ou <b>Ouvert</b> (l'élève cherche le raisonnement tout seul)." },
@@ -121,14 +121,22 @@ window.lancerTuto = () => {
   $('#tuto-fin').onclick = finTuto;
   afficherEtape();
 };
+// Fiche élève de démonstration : seulement affichée pendant le tuto, jamais enregistrée
+const ficheDemo = () => ({
+  id: 'demo', nom: 'Léa (démo)', classe: '4e', filiere: '', matiere: 'Maths', adresse: '12 rue des Lilas', tel: '06 00 00 00 00', tarif: '25',
+  notes: 'Exemple de fiche pour le tuto.\nTravaille bien, mais perd ses moyens en contrôle. Revoir les fractions.',
+  exos: [{ ...generer('m-proportion-recette', '6e'), corrige: false, cle: 'demo1', le: aujourdhui(), note: 'À refaire sans la calculatrice', fait: false }],
+});
+const retirerDemo = () => { const i = fiches.findIndex((f) => f.id === 'demo'); if (i >= 0) fiches.splice(i, 1); };
 function finTuto() {
   document.querySelectorAll('.tuto-voile,.tuto-trou,.tuto-perso').forEach((n) => n.remove());
-  reglages.tutoVu = true; sauver(); aller('#/');
+  retirerDemo(); reglages.tutoVu = true; sauver(); aller('#/');
 }
 let ecriture = null;
 function afficherEtape() {
   const e = ETAPES[tutoEtape]; if (!e) return finTuto();
   if (e.demo) { courant = generer('m-proportion-recette', '6e'); }
+  retirerDemo(); if (e.ficheDemo) fiches.push(ficheDemo());
   const go = () => {
     const trou = $('.tuto-trou'), perso = $('.tuto-perso');
     const cible = e.cible ? $(e.cible) : null;
