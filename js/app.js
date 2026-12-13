@@ -647,32 +647,91 @@ route(/^#\/reglages$/, () => barre('Réglages') + `<div class="carte">
   </div>
   <div class="carte"><h2>📸 Proposer un exercice</h2><p class="sous">Un exercice papier te plaît ? Prends-le en photo et envoie-le à Mathilda : il pourra être ajouté à l’appli, avec des nombres qui changent.</p>
   <label class="btn" style="cursor:pointer">📸 Prendre l’exercice en photo<input type="file" accept="image/*" capture="environment" style="display:none" onchange="proposerExo(this)"></label></div>
-  <div class="carte"><h2>💾 Sauvegarde</h2><p class="sous">Tout (cours, élèves, paiements, exercices gardés) est rangé uniquement dans cette tablette. Pour ne rien perdre (changement de tablette…), envoie-toi une copie de temps en temps, par exemple par mail.</p>
+  <div class="carte"><h2>💾 Sauvegarde</h2><p class="sous">Tout (cours, élèves, paiements, exercices gardés) est rangé uniquement dans cette tablette. Pour ne rien perdre (changement de tablette…), envoie-toi une copie de temps en temps, par exemple par mail. Elle est protégée par un code à 4 chiffres que tu choisis.</p>
   <div class="pile"><button class="btn" onclick="exporter()">💾 Envoyer une copie de sauvegarde</button>${reglages.derniereSauvegarde ? `<p class="sous">Dernière copie : ${dateLongue(reglages.derniereSauvegarde)}</p>` : ''}
   <label class="btn" style="cursor:pointer">📂 Remettre une sauvegarde<input type="file" accept=".json,application/json" style="display:none" onchange="importer(this.files[0])"></label></div></div>
   <div class="carte"><p class="sous">Scholadom — fait avec ❤️ par Mathilda pour Noël 2026.<br>${EXOS.length} modèles d'exercices.</p></div>`);
 window.taille = (v) => { reglages.taille = v; sauver(); appliquerTaille(); rendre(); };
 function appliquerTaille() { document.documentElement.className = reglages.taille === 'normal' ? '' : reglages.taille; }
+// --- Sauvegarde protégée par un code à 4 chiffres (PBKDF2 + AES-GCM) ---
+// Le code empêche de lire le fichier par simple curiosité ; un code à 4 chiffres reste un petit verrou.
+const ITERATIONS = 600000;
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const deb64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+async function cleDepuisCode(code, sel, iter) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: sel, iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function chiffrer(texte, code) {
+  const sel = crypto.getRandomValues(new Uint8Array(16)); const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cle = await cleDepuisCode(code, sel, ITERATIONS);
+  const donnees = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cle, new TextEncoder().encode(texte));
+  return JSON.stringify({ scholadom: 'sauvegarde-protegee', version: 3, iterations: ITERATIONS, sel: b64(sel), iv: b64(iv), donnees: b64(donnees) });
+}
+async function dechiffrer(d, code) {
+  const cle = await cleDepuisCode(code, deb64(d.sel), d.iterations || ITERATIONS);
+  const clair = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: deb64(d.iv) }, cle, deb64(d.donnees));
+  return JSON.parse(new TextDecoder().decode(clair));
+}
+// Fenêtre de saisie du code (pavé numérique). deuxFois : demande une confirmation.
+function demanderCode(titre, aide, deuxFois) {
+  return new Promise((res) => {
+    const v = document.createElement('div'); v.className = 'voile';
+    const champ = (id, lab) => `<label class="champ">${lab}<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" style="font-size:1.6rem;letter-spacing:.5em;text-align:center"></label>`;
+    v.innerHTML = `<div class="fenetre"><p>${titre}</p>${aide ? `<p class="sous" style="font-size:1rem">${aide}</p>` : ''}
+      ${champ('code-1', 'Code à 4 chiffres')}${deuxFois ? champ('code-2', 'Retape le code') : ''}
+      <p id="code-err" class="sous" style="color:#b3261e;font-size:1rem;margin:8px 0 0;min-height:1.2em"></p>
+      <div class="pile"><button class="btn vert" data-a="ok">Valider</button><button class="btn leger" data-a="non">Annuler</button></div></div>`;
+    const fin = (val) => { v.remove(); res(val); };
+    v.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (e.target === v || (b && b.dataset.a === 'non')) return fin(null); if (!b) return;
+      const c1 = $('#code-1', v).value.trim(); const c2 = deuxFois ? $('#code-2', v).value.trim() : c1; const err = $('#code-err', v);
+      if (!/^\d{4}$/.test(c1)) { err.textContent = 'Le code doit faire exactement 4 chiffres.'; return; }
+      if (c1 !== c2) { err.textContent = 'Les deux codes ne sont pas identiques.'; return; }
+      fin(c1);
+    });
+    document.body.appendChild(v); setTimeout(() => $('#code-1', v).focus(), 50);
+  });
+}
+function attente(msg) { const v = document.createElement('div'); v.className = 'voile'; v.innerHTML = `<div class="fenetre"><p>⏳ ${msg}</p></div>`; document.body.appendChild(v); return () => v.remove(); }
+
 window.exporter = async () => {
+  const code = await demanderCode('🔒 Choisis un code pour protéger ta sauvegarde', 'Note bien ce code : sans lui, la sauvegarde ne pourra pas être remise.', true);
+  if (!code) return;
+  const finAttente = attente('Préparation de la sauvegarde…');
+  let contenu;
+  try { contenu = await chiffrer(JSON.stringify({ cours, favoris, feuille, reglages, eleves: fiches, version: 2 }), code); } catch { finAttente(); toast('❌ La sauvegarde n’a pas pu être préparée'); return; }
+  finAttente();
   const nom = `sauvegarde-scholadom-${aujourdhui()}.json`;
-  const texte = JSON.stringify({ cours, favoris, feuille, reglages, eleves: fiches, version: 2 }, null, 1);
-  const fichier = new File([texte], nom, { type: 'application/json' });
-  // Sur la tablette : ouvre le menu de partage (Gmail, WhatsApp…) ; sinon, téléchargement classique
+  const fichier = new File([contenu], nom, { type: 'application/json' });
+  // Sur la tablette : menu de partage (Gmail, WhatsApp…) ; sinon, téléchargement classique
   if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
-    try { await navigator.share({ files: [fichier], title: 'Sauvegarde Scholadom', text: 'Sauvegarde de mon agenda Scholadom' }); reglages.derniereSauvegarde = aujourdhui(); sauver(); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    if (!(await demander('✅ Ta sauvegarde protégée est prête.', [{ texte: '📤 L’envoyer (mail, WhatsApp…)', val: true, coul: 'vert' }, { texte: 'Annuler', val: false }]))) return;
+    try { await navigator.share({ files: [fichier], title: 'Sauvegarde Scholadom', text: 'Sauvegarde de mon agenda Scholadom (protégée par un code)' }); reglages.derniereSauvegarde = aujourdhui(); sauver(); rendre(); return; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(fichier); a.download = nom; a.click();
-  reglages.derniereSauvegarde = aujourdhui(); sauver();
+  reglages.derniereSauvegarde = aujourdhui(); sauver(); rendre();
   toast('💾 Copie enregistrée dans « Téléchargements »');
 };
 window.importer = async (f) => {
   if (!f) return;
-  try {
-    const d = JSON.parse(await f.text());
-    if (!Array.isArray(d.cours)) throw new Error();
-    if (!(await demander(`Remplacer les données actuelles par cette sauvegarde (${d.cours.length} cours${Array.isArray(d.eleves) ? ', ' + d.eleves.length + ' élèves' : ''}) ?`, [{ texte: 'Oui, remplacer', val: true, coul: 'orange' }, { texte: 'Annuler', val: false }]))) return;
-    cours = d.cours; favoris = d.favoris || []; feuille = d.feuille || []; if (Array.isArray(d.eleves)) fiches = d.eleves; reglages = { ...reglages, ...(d.reglages || {}) }; sauver(); appliquerTaille(); toast('✅ Sauvegarde remise'); aller('#/');
-  } catch { toast('❌ Ce fichier n’est pas une sauvegarde valide'); }
+  let d;
+  try { d = JSON.parse(await f.text()); } catch { toast('❌ Ce fichier n’est pas une sauvegarde valide'); return; }
+  if (d && d.scholadom === 'sauvegarde-protegee') {
+    // Sauvegarde protégée : on redemande le code tant qu'il est faux (ou jusqu'à Annuler)
+    let ok = null; let aide = 'Tape le code choisi au moment de la sauvegarde.';
+    while (!ok) {
+      const code = await demanderCode('🔒 Code de la sauvegarde', aide, false);
+      if (!code) return;
+      const finAttente = attente('Ouverture de la sauvegarde…');
+      try { ok = await dechiffrer(d, code); } catch { aide = '❌ Code incorrect, réessaie.'; }
+      finAttente();
+    }
+    d = ok;
+  }
+  if (!d || !Array.isArray(d.cours)) { toast('❌ Ce fichier n’est pas une sauvegarde valide'); return; }
+  if (!(await demander(`Remplacer les données actuelles par cette sauvegarde (${d.cours.length} cours${Array.isArray(d.eleves) ? ', ' + d.eleves.length + ' élèves' : ''}) ?`, [{ texte: 'Oui, remplacer', val: true, coul: 'orange' }, { texte: 'Annuler', val: false }]))) return;
+  cours = d.cours; favoris = d.favoris || []; feuille = d.feuille || []; if (Array.isArray(d.eleves)) fiches = d.eleves; reglages = { ...reglages, ...(d.reglages || {}) }; sauver(); appliquerTaille(); toast('✅ Sauvegarde remise'); aller('#/');
 };
 
 // ================= DÉMARRAGE =================
