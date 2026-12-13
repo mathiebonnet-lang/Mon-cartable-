@@ -17,6 +17,10 @@ const ORDRE_CHAPITRES = {
     'Second degré', 'Suites', 'Dérivation', 'Fonction exponentielle', 'Trigonométrie (cercle)', 'Produit scalaire', 'Probabilités conditionnelles', 'Variables aléatoires',
     'Limites et continuité', 'Fonction logarithme', 'Intégrales', 'Équations différentielles', 'Dénombrement', 'Loi binomiale', 'Géométrie dans l’espace', 'Nombres complexes',
     'Intégration par parties', 'Matrices'],
-  physique: [],
+  physique: ['États de la matière', 'Mélanges et solutions', 'Masse volumique', 'Vitesse et mouvement', 'Électricité', 'Signaux sonores', 'Lumière', 'Atomes et ions', 'Poids et masse',
+    'Énergie', 'Énergie électrique', 'Énergie mécanique', 'Quantité de matière', 'Solutions et dilution', 'Transformation chimique', 'Réfraction', 'Gravitation', 'Ondes',
+    'Lentilles minces', 'Lumière et photons', 'Fluides et pression', 'Dosage par spectrophotométrie', 'Énergie et rendement', 'Énergie thermique', 'Courant alternatif', 'Titrage',
+    'Acides et bases', 'Lois de Newton', 'Mouvement dans un champ', 'Mouvement des satellites', 'Cinétique chimique', 'Radioactivité', 'Son et décibels', 'Gaz parfait',
+    'Transferts thermiques', 'Circuit RC', 'Oscillateurs'],
 };
 const rangChapitre = (mat, chap) => { const i = (ORDRE_CHAPITRES[mat] || []).indexOf(chap); return i < 0 ? 999 : i; };
