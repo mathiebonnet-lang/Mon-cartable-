@@ -36,7 +36,8 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); invi
 window.addEventListener('appinstalled', () => { reglages.installee = true; sauver(); });
 
 function demarrerAccueil() {
-  if (estFeteDesPeres() && reglages.feteVue !== dateDuJour()) return animFete();
+  // Animation fête des pères désactivée (choix de Mathilda). Pour la remettre :
+  // if (estFeteDesPeres() && reglages.feteVue !== dateDuJour()) return animFete();
   if (!estInstallee() && !sessionStorage.getItem('prof.web') && !reglages.installee) return ecranCadeau();
   if (!reglages.tutoVu) setTimeout(lancerTuto, 400);
 }
