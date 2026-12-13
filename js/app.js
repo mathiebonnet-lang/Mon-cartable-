@@ -122,7 +122,7 @@ function ligneCours(c, avecDate = false) {
       ${c.lieu ? `<div class="cours-detail">📍 ${esc(c.lieu)}</div>` : ''}
       ${c.notes ? `<div class="cours-detail">📝 ${esc(c.notes)}</div>` : ''}
     </button>
-    <button class="btn-paye ${st} ${estPasse(c) ? '' : 'futur'}" onclick="choisirPaiement('${c.id}')" aria-label="Paiement">${bourse(st, 46)}</button>
+    <button class="btn-paye ${st} ${estPasse(c) || st !== 'non' ? '' : 'futur'}" onclick="choisirPaiement('${c.id}')" aria-label="Paiement">${bourse(st, 46)}</button>
   </div>`;
 }
 window.choisirPaiement = (id) => {
