@@ -243,5 +243,3 @@ table.mat td { padding: 2px 10px; text-align: center; }
 /* Matières : encres d'autrefois */
 .btn.encre-rouge { background: #6e1a1a; color: #fff; } .btn.encre-bleue { background: #1b2a55; color: #fff; }
 .matiere-btn .ico svg { display: block; }
-@font-face { font-family: "Calligraphie"; src: url(fonts/emc2.woff2) format("woff2"); font-display: block; }
-.emc2 { font-family: "Calligraphie", cursive; font-size: 3rem; line-height: 70px; height: 70px; display: block; font-weight: 400; }
