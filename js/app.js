@@ -186,12 +186,14 @@ route(/^#\/agenda$/, () => {
     const liste = cours.filter((c) => c.date === jourSel).sort(triCours);
     html += `<div class="semaine-titre">${Maj(dateLongue(jourSel))}${jourSel === auj ? ' (aujourd\'hui)' : ''}</div>
     <div class="nav-semaine"><button class="btn" onclick="changerJour(-1)">◀ Veille</button>${jourSel !== auj ? `<button class="btn leger" onclick="changerJour(0)">Aujourd'hui</button>` : ''}<button class="btn" onclick="changerJour(1)">Lendemain ▶</button></div>`;
-    const hMin = Math.min(8, ...liste.map((c) => +c.heure.slice(0, 2))), hMax = Math.max(20, ...liste.map((c) => +heureFin(c.heure, c.duree).slice(0, 2)));
+    const hMin = 0, hMax = 23;
+    const hDepart = liste.length ? Math.min(8, +liste[0].heure.slice(0, 2)) : 8;
+    ensuite(() => { const j = $('.journee'), c = $(`.creneau[data-h="${hDepart}"]`); if (j && c) j.scrollTop = c.offsetTop; });
     html += `<div class="jour journee">`;
     for (let h = hMin; h <= hMax; h++) {
       const ici = liste.filter((c) => +c.heure.slice(0, 2) === h);
       const occupe = liste.some((c) => { const d = +c.heure.slice(0, 2) * 60 + +c.heure.slice(3); return d < h * 60 && d + c.duree > h * 60; });
-      html += `<div class="creneau ${occupe ? 'occupe' : ''}"><span class="heure">${h}h</span><div class="creneau-cours">${ici.map((c) => ligneCours(c)).join('') || (occupe ? '' : `<button class="libre" onclick="aller('#/cours/nouveau/${jourSel}')" aria-label="Ajouter un cours à ${h}h"></button>`)}</div></div>`;
+      html += `<div class="creneau ${occupe ? 'occupe' : ''}" data-h="${h}"><span class="heure">${h}h</span><div class="creneau-cours">${ici.map((c) => ligneCours(c)).join('') || (occupe ? '' : `<button class="libre" onclick="aller('#/cours/nouveau/${jourSel}')" aria-label="Ajouter un cours à ${h}h"></button>`)}</div></div>`;
     }
     html += `</div>`;
   } else if (v === 'mois') {
