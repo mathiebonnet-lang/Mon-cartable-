@@ -480,7 +480,35 @@ window.supprimerCours = async (id) => {
 // ================= EXERCICES =================
 route(/^#\/exos$/, () => barre('Exercices') + `<p class="sous" style="text-align:center">Choisis la matière</p>
   <div class="rangee">${Object.entries(MATIERES).map(([k, m]) => `<button class="btn ${m.coul} matiere-btn" onclick="aller('#/exos/${k}')"><span class="ico">${m.ico}</span>${m.nom}</button>`).join('')}</div>
-  <div class="petitsboutons"><button class="btn" onclick="aller('#/favoris')">⭐ Mes favoris</button><button class="btn" onclick="aller('#/feuille')">🖨️ Feuille à imprimer${feuille.length ? ' (' + feuille.length + ')' : ''}</button></div>`);
+  <div class="petitsboutons"><button class="btn" onclick="aller('#/favoris')">⭐ Mes favoris</button><button class="btn" onclick="aller('#/feuille')">🖨️ Feuille à imprimer${feuille.length ? ' (' + feuille.length + ')' : ''}</button>
+  <label class="btn" style="cursor:pointer">📸 Proposer un exercice<input type="file" accept="image/*" capture="environment" style="display:none" onchange="proposerExo(this)"></label></div>
+  <p class="sous" style="text-align:center;margin-top:14px">Un exercice papier te plaît ? Prends-le en photo : il pourra être ajouté à l’appli, avec des nombres qui changent.</p>`);
+// --- Proposer un exercice papier (photo envoyée par mail, WhatsApp…) ---
+window.proposerExo = (input) => {
+  const photo = input.files && input.files[0]; input.value = ''; if (!photo) return;
+  const url = URL.createObjectURL(photo);
+  const v = document.createElement('div'); v.className = 'voile';
+  v.innerHTML = `<div class="fenetre"><p>📸 Exercice à proposer</p>
+    <img src="${url}" alt="" style="width:100%;max-height:34vh;object-fit:contain;border-radius:10px;background:#eee">
+    <label class="champ">Matière<select id="pe-mat">${Object.entries(MATIERES).map(([k, m]) => `<option value="${m.nom}">${m.nom}</option>`).join('')}</select></label>
+    <label class="champ">Niveau<select id="pe-niv"><option value="">—</option>${NIVEAUX.map((n) => `<option>${NOM_NIVEAU[n] || n}</option>`).join('')}</select></label>
+    <label class="champ">Un mot (facultatif)<input id="pe-note" placeholder="ex. : surtout la partie b"></label>
+    <div class="pile"><button class="btn vert" data-a="envoyer">📤 Envoyer (mail, WhatsApp…)</button><button class="btn leger" data-a="annuler">Annuler</button></div></div>`;
+  v.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (e.target === v || (b && b.dataset.a === 'annuler')) { URL.revokeObjectURL(url); return v.remove(); } if (!b) return;
+    const niv = $('#pe-niv', v).value; const note = $('#pe-note', v).value.trim();
+    const texte = `Exercice proposé pour Scholadom : ${$('#pe-mat', v).value}${niv ? ' · ' + niv : ''}${note ? '\n' + note : ''}`;
+    const ext = (photo.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg');
+    const fichier = new File([photo], `exercice-propose-${aujourdhui()}.${ext}`, { type: photo.type || 'image/jpeg' });
+    if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
+      try { await navigator.share({ files: [fichier], title: 'Exercice pour Scholadom', text: texte }); v.remove(); toast('📤 Envoyé, merci !'); } catch (err) { if (!err || err.name !== 'AbortError') toast('❌ L’envoi n’a pas marché'); }
+      return;
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(fichier); a.download = fichier.name; a.click();
+    v.remove(); toast('📸 Photo enregistrée dans « Téléchargements »');
+  });
+  document.body.appendChild(v);
+};
 
 route(/^#\/exos\/(maths|physique)$/, (mat) => {
   const groupes = [['Collège', ['6e', '5e', '4e', '3e']], ['Lycée', ['2nde', '1re', 'Tle']], ['Filière STI2D', ['1re-STI2D', 'Tle-STI2D']], ['Après le bac', ['Sup']]];
@@ -619,15 +647,22 @@ route(/^#\/reglages$/, () => barre('Réglages') + `<div class="carte">
   <div class="champ">🔠 Taille du texte<div class="choix">${[['normal', 'Normal'], ['grand', 'Grand'], ['tres-grand', 'Très grand']].map(([v, t]) => `<button class="${reglages.taille === v ? 'actif' : ''}" onclick="taille('${v}')">${t}</button>`).join('')}</div></div>
   <label class="champ">👋 Mon prénom (affiché sur l'accueil)<input id="r-nom" value="${esc(reglages.nom)}" onchange="reglages.nom=this.value.trim()||'Papa'; sauver(); toast('✅ Enregistré')"></label>
   </div>
-  <div class="carte"><h2>💾 Sauvegarde</h2><p class="sous">Pour ne rien perdre (changement de tablette…), garde de temps en temps une copie de ton agenda.</p>
-  <div class="pile"><button class="btn" onclick="exporter()">💾 Faire une copie de sauvegarde</button>
+  <div class="carte"><h2>💾 Sauvegarde</h2><p class="sous">Tout (cours, élèves, paiements, exercices gardés) est rangé uniquement dans cette tablette. Pour ne rien perdre (changement de tablette…), envoie-toi une copie de temps en temps, par exemple par mail.</p>
+  <div class="pile"><button class="btn" onclick="exporter()">💾 Envoyer une copie de sauvegarde</button>${reglages.derniereSauvegarde ? `<p class="sous">Dernière copie : ${dateLongue(reglages.derniereSauvegarde)}</p>` : ''}
   <label class="btn" style="cursor:pointer">📂 Remettre une sauvegarde<input type="file" accept=".json,application/json" style="display:none" onchange="importer(this.files[0])"></label></div></div>
   <div class="carte"><p class="sous">Scholadom — fait avec ❤️ par Mathilda pour Noël 2026.<br>${EXOS.length} modèles d'exercices.</p></div>`);
 window.taille = (v) => { reglages.taille = v; sauver(); appliquerTaille(); rendre(); };
 function appliquerTaille() { document.documentElement.className = reglages.taille === 'normal' ? '' : reglages.taille; }
-window.exporter = () => {
-  const blob = new Blob([JSON.stringify({ cours, favoris, feuille, reglages, version: 1 }, null, 1)], { type: 'application/json' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `sauvegarde-agenda-${aujourdhui()}.json`; a.click();
+window.exporter = async () => {
+  const nom = `sauvegarde-scholadom-${aujourdhui()}.json`;
+  const texte = JSON.stringify({ cours, favoris, feuille, reglages, eleves: fiches, version: 2 }, null, 1);
+  const fichier = new File([texte], nom, { type: 'application/json' });
+  // Sur la tablette : ouvre le menu de partage (Gmail, WhatsApp…) ; sinon, téléchargement classique
+  if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
+    try { await navigator.share({ files: [fichier], title: 'Sauvegarde Scholadom', text: 'Sauvegarde de mon agenda Scholadom' }); reglages.derniereSauvegarde = aujourdhui(); sauver(); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(fichier); a.download = nom; a.click();
+  reglages.derniereSauvegarde = aujourdhui(); sauver();
   toast('💾 Copie enregistrée dans « Téléchargements »');
 };
 window.importer = async (f) => {
@@ -635,8 +670,8 @@ window.importer = async (f) => {
   try {
     const d = JSON.parse(await f.text());
     if (!Array.isArray(d.cours)) throw new Error();
-    if (!(await demander(`Remplacer l'agenda actuel par cette sauvegarde (${d.cours.length} cours) ?`, [{ texte: 'Oui, remplacer', val: true, coul: 'orange' }, { texte: 'Annuler', val: false }]))) return;
-    cours = d.cours; favoris = d.favoris || []; feuille = d.feuille || []; reglages = { ...reglages, ...(d.reglages || {}) }; sauver(); appliquerTaille(); toast('✅ Sauvegarde remise'); aller('#/');
+    if (!(await demander(`Remplacer les données actuelles par cette sauvegarde (${d.cours.length} cours${Array.isArray(d.eleves) ? ', ' + d.eleves.length + ' élèves' : ''}) ?`, [{ texte: 'Oui, remplacer', val: true, coul: 'orange' }, { texte: 'Annuler', val: false }]))) return;
+    cours = d.cours; favoris = d.favoris || []; feuille = d.feuille || []; if (Array.isArray(d.eleves)) fiches = d.eleves; reglages = { ...reglages, ...(d.reglages || {}) }; sauver(); appliquerTaille(); toast('✅ Sauvegarde remise'); aller('#/');
   } catch { toast('❌ Ce fichier n’est pas une sauvegarde valide'); }
 };
 
