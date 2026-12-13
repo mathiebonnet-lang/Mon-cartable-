@@ -492,8 +492,8 @@ window.pourUnEleve = () => {
   const l = fiches.slice().sort((a, b) => a.nom.localeCompare(b.nom));
   const v = document.createElement('div'); v.className = 'voile';
   v.innerHTML = `<div class="fenetre"><p>📌 Mettre cet exercice de côté pour le refaire avec…</p>
-    ${l.length ? `<div class="pile choix-eleves">${l.map((f) => `<button class="btn petit" data-id="${f.id}">${esc(f.nom)}${f.classe ? ' · ' + (NOM_NIVEAU[f.classe] || f.classe) : ''}</button>`).join('')}</div>
-    <label class="champ">Petite note (facultatif)<input id="note-exo" placeholder="ex. : bloqué à la question 3"></label>` : '<p class="vide">Aucun élève pour l’instant : ajoute-en un dans l’organiseur.</p>'}
+    ${l.length ? `<label class="champ" style="margin-top:0">Petite note (facultatif)<input id="note-exo" placeholder="ex. : bloqué à la question 3"></label>
+    <div class="pile choix-eleves">${l.map((f) => `<button class="btn petit" data-id="${f.id}">${esc(f.nom)}${f.classe ? ' · ' + (NOM_NIVEAU[f.classe] || f.classe) : ''}</button>`).join('')}</div>` : '<p class="vide">Aucun élève pour l’instant : ajoute-en un dans l’organiseur.</p>'}
     <button class="btn leger" data-id="">Annuler</button></div>`;
   v.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (e.target === v) return v.remove(); if (!b) return;
