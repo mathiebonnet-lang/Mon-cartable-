@@ -23,4 +23,12 @@ const ORDRE_CHAPITRES = {
     'Acides et bases', 'Lois de Newton', 'Mouvement dans un champ', 'Mouvement des satellites', 'Cinétique chimique', 'Radioactivité', 'Son et décibels', 'Gaz parfait',
     'Transferts thermiques', 'Circuit RC', 'Oscillateurs', 'Circuits RLC', 'Mécanique des fluides'],
 };
+// Chimie (collège) : on reprend aussi en Chimie les exercices « matière » déjà rangés en Physique
+['p-masse-volumique', 'pc-atome-ion', 'pc-melange-sel', 'pc-etats-glacons'].forEach((id) => {
+  const e = EXOS.find((x) => x.id === id); if (!e) return;
+  const niv = e.niveaux.filter((n) => n === '4e' || n === '3e'); if (!niv.length) return;
+  EXOS.push({ ...e, id: id + '-chimie', matiere: 'chimie', niveaux: niv.length === 1 ? ['4e', '3e'] : niv });
+});
+ORDRE_CHAPITRES.chimie = ['États de la matière', 'Mélanges et solutions', 'Masse volumique', 'Molécules et formules', 'Combustion', 'Conservation de la masse', 'Équations de réaction',
+  'Tests chimiques', 'Atomes et ions', 'Ions et tests', 'Acides et bases', 'Réactions acide-métal'];
 const rangChapitre = (mat, chap) => { const i = (ORDRE_CHAPITRES[mat] || []).indexOf(chap); return i < 0 ? 999 : i; };

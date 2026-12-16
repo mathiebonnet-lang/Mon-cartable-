@@ -5,7 +5,11 @@ const NIVEAUX = ['6e', '5e', '4e', '3e', '2nde', '1re', 'Tle', '1re-STI2D', 'Tle
 const NOM_NIVEAU = { '6e': '6e', '5e': '5e', '4e': '4e', '3e': '3e', '2nde': 'Seconde', '1re': 'Première', Tle: 'Terminale', '1re-STI2D': '1re STI2D', 'Tle-STI2D': 'Tle STI2D', Sup: 'Supérieur' };
 const ICONE_PI = `<svg viewBox="0 0 64 64" width="70" height="70" aria-hidden="true" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 20 Q14 14 22 14 H54"/><path d="M26 14 Q26 40 16 52"/><path d="M42 14 V46 Q42 52 48 52 Q53 52 55 47"/></svg>`;
 const ICONE_ATOME = `<svg viewBox="0 0 64 64" width="70" height="70" aria-hidden="true" fill="none" stroke="#fff" stroke-width="3"><ellipse cx="32" cy="32" rx="26" ry="10"/><ellipse cx="32" cy="32" rx="26" ry="10" transform="rotate(60 32 32)"/><ellipse cx="32" cy="32" rx="26" ry="10" transform="rotate(-60 32 32)"/><circle cx="32" cy="32" r="4" fill="#fff" stroke="none"/></svg>`;
-const MATIERES = { maths: { nom: 'Maths', ico: ICONE_PI, coul: 'encre-rouge' }, physique: { nom: 'Physique', ico: ICONE_ATOME, coul: 'encre-bleue' } };
+const ICONE_FIOLE = `<svg viewBox="0 0 64 64" width="70" height="70" aria-hidden="true" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M25 8 H39"/><path d="M27 8 V24 L12 50 Q10 56 16 56 H48 Q54 56 52 50 L37 24 V8"/><path d="M17 42 H47"/><circle cx="28" cy="49" r="2" fill="#fff" stroke="none"/><circle cx="37" cy="47" r="1.6" fill="#fff" stroke="none"/></svg>`;
+const MATIERES = { maths: { nom: 'Maths', ico: ICONE_PI, coul: 'encre-rouge' }, physique: { nom: 'Physique', ico: ICONE_ATOME, coul: 'encre-bleue' }, chimie: { nom: 'Chimie', ico: ICONE_FIOLE, coul: 'encre-violette' } };
+const LISTE_MATIERES = ['Maths', 'Physique', 'Chimie', 'Maths + Physique', 'Physique + Chimie'];
+// Matière des exercices à proposer pour une fiche (la première citée)
+const matiereExos = (m) => (/^Physique/.test(m || '') ? 'physique' : /^Chimie/.test(m || '') ? 'chimie' : 'maths');
 
 // ---------- Stockage ----------
 const DB = {
@@ -307,7 +311,7 @@ route(/^#\/eleve\/(?!nouveau$)([a-z0-9]+)$/, (id) => {
       ${f.notes ? `<div class="notes-fiche">📝 ${esc(f.notes).replace(/\n/g, '<br>')}</div>` : ''}
     </div>
     <div class="rangee">${telLien ? `<a class="btn petit" href="${telLien}" style="text-decoration:none">📞 Appeler</a>` : ''}${carte ? `<a class="btn petit" href="${carte}" target="_blank" rel="noopener" style="text-decoration:none">🗺️ Itinéraire</a>` : ''}<button class="btn petit" onclick="aller('#/eleve/${f.id}/modifier')">✏️ Modifier</button></div>
-    ${niveauExos(f) ? `<button class="btn petit leger" style="margin-top:10px" onclick="aller('#/exos/${f.matiere === 'Physique' ? 'physique' : 'maths'}/${niveauExos(f)}')">📝 Exercices de son niveau (${esc(NOM_NIVEAU[niveauExos(f)])})</button>` : ''}
+    ${niveauExos(f) ? `<button class="btn petit leger" style="margin-top:10px" onclick="aller('#/exos/${matiereExos(f.matiere)}/${niveauExos(f)}')">📝 Exercices de son niveau (${esc(NOM_NIVEAU[niveauExos(f)])})</button>` : ''}
     <h3 class="sous-titre">📌 Exercices à refaire</h3>
     ${aRefaire.length ? aRefaire.map(ligneExo).join('') : `<p class="vide">Aucun pour l’instant. Sous un exercice, appuie sur « 👤 Élève » pour le mettre de côté ici.</p>`}
     ${refaits.length ? `<details class="refaits"><summary>Déjà refaits (${refaits.length})</summary>${refaits.map(ligneExo).join('')}</details>` : ''}
@@ -335,7 +339,7 @@ function formulaireFiche(titre, ret) {
     <label class="champ">👤 Prénom et nom<input id="e-nom" value="${esc(b.nom)}" autocomplete="off"></label>
     <div class="champ">🎒 Classe<div class="choix" data-champ="classe">${CLASSES.map((n) => `<button type="button" class="${b.classe === n ? 'actif' : ''}" data-v="${n}" onclick="choisirFiche('classe', '${n}')">${NOM_NIVEAU[n]}</button>`).join('')}</div></div>
     <div class="champ" id="zone-filiere" style="display:${FILIERES[b.classe] ? 'block' : 'none'}">🧭 Filière<div class="choix" data-champ="filiere">${(FILIERES[b.classe] || []).map((n) => `<button type="button" class="${b.filiere === n ? 'actif' : ''}" data-v="${n}" onclick="choisirFiche('filiere', '${n}')">${n}</button>`).join('')}</div></div>
-    <div class="champ">📚 Matière<div class="choix" data-champ="matiere">${['Maths', 'Physique', 'Maths + Physique'].map((m) => `<button type="button" class="${b.matiere === m ? 'actif' : ''}" data-v="${m}" onclick="choisirFiche('matiere', '${m}')">${m}</button>`).join('')}</div></div>
+    <div class="champ">📚 Matière<div class="choix" data-champ="matiere">${LISTE_MATIERES.map((m) => `<button type="button" class="${b.matiere === m ? 'actif' : ''}" data-v="${m}" onclick="choisirFiche('matiere', '${m}')">${m}</button>`).join('')}</div></div>
     <label class="champ">📍 Adresse<input id="e-adresse" value="${esc(b.adresse)}"></label>
     <label class="champ">📞 Téléphone <span class="aide">De l’élève ou des parents</span><input id="e-tel" type="tel" value="${esc(b.tel)}"></label>
     <label class="champ">🏷️ Tarif habituel du cours (€)<input id="e-tarif" type="number" inputmode="decimal" min="0" value="${esc(b.tarif)}"></label>
@@ -397,7 +401,7 @@ function formulaireCours(titre, ret = '#/agenda') {
       const d = el[e.target.value]; if (!d || brouillon.id) return;
       if (!$('#f-lieu').value) $('#f-lieu').value = d.lieu || '';
       if (!$('#f-prix').value && d.prix) $('#f-prix').value = d.prix;
-      if (d.matiere && ['Maths', 'Physique', 'Maths + Physique'].includes(d.matiere)) choisir('matiere', d.matiere);
+      if (d.matiere && LISTE_MATIERES.includes(d.matiere)) choisir('matiere', d.matiere);
       if (d.duree) choisir('duree', d.duree);
     });
   });
@@ -409,7 +413,7 @@ function formulaireCours(titre, ret = '#/agenda') {
       <label class="champ">🕐 Heure<input id="f-heure" type="time" value="${b.heure}" step="300"></label>
     </div>
     <div class="champ">⏱️ Durée<div class="choix" data-champ="duree">${duree.map(([v, t]) => `<button type="button" class="${b.duree == v ? 'actif' : ''}" data-v="${v}" onclick="choisir('duree', ${v})">${t}</button>`).join('')}</div></div>
-    <div class="champ">📚 Matière<div class="choix" data-champ="matiere">${['Maths', 'Physique', 'Maths + Physique'].map((m) => `<button type="button" class="${b.matiere === m ? 'actif' : ''}" data-v="${m}" onclick="choisir('matiere', '${m}')">${m}</button>`).join('')}</div></div>
+    <div class="champ">📚 Matière<div class="choix" data-champ="matiere">${LISTE_MATIERES.map((m) => `<button type="button" class="${b.matiere === m ? 'actif' : ''}" data-v="${m}" onclick="choisir('matiere', '${m}')">${m}</button>`).join('')}</div></div>
     <label class="champ">📍 Lieu (adresse)<input id="f-lieu" value="${esc(b.lieu)}" placeholder="Adresse de l'élève"></label>
     <label class="champ">🏷️ Prix du cours (€) <span class="aide">Facultatif — pour calculer ce qu'on te doit</span><input id="f-prix" type="number" inputmode="decimal" min="0" step="1" value="${esc(b.prix)}"></label>
     <label class="champ">📝 Notes<textarea id="f-notes" placeholder="Chapitre à revoir, contrôle à venir…">${esc(b.notes)}</textarea></label>
@@ -508,7 +512,7 @@ window.proposerExo = (input) => {
   document.body.appendChild(v);
 };
 
-route(/^#\/exos\/(maths|physique)$/, (mat) => {
+route(/^#\/exos\/(maths|physique|chimie)$/, (mat) => {
   const groupes = [['Collège', ['6e', '5e', '4e', '3e']], ['Lycée', ['2nde', '1re', 'Tle']], ['Filière STI2D', ['1re-STI2D', 'Tle-STI2D']], ['Après le bac', ['Sup']]];
   return barre(MATIERES[mat].nom, '#/exos') + `<p class="sous" style="text-align:center">Choisis le niveau</p>` + groupes.map(([t, l]) => {
     const niv = l.filter((n) => EXOS.some((e) => e.matiere === mat && e.niveaux.includes(n)));
@@ -516,7 +520,7 @@ route(/^#\/exos\/(maths|physique)$/, (mat) => {
   }).join('');
 });
 
-route(/^#\/exos\/(maths|physique)\/([^/]+)$/, (mat, niv) => {
+route(/^#\/exos\/(maths|physique|chimie)\/([^/]+)$/, (mat, niv) => {
   const liste = EXOS.filter((e) => e.matiere === mat && e.niveaux.includes(niv));
   const chap = {};
   liste.forEach((e) => { (chap[e.chapitre] = chap[e.chapitre] || []).push(e); });
