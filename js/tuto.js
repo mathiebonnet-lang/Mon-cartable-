@@ -95,14 +95,14 @@ function ecranCadeau() {
 const ETAPES = [
   { route: '#/', texte: () => "Salut Papaaa, c'est moiii ! Pour ce Noël 2026, je t'offre ce petit cadeau particulier : <b>Scholadom</b> ! Je te fais une petite démo ? 😁", bouton: 'Oui, on y va !' },
   { route: '#/', cible: '.gros.agenda', texte: () => "Voici ton <b>Organiseur</b>. Il est composé de 3 volets : <b>Planning</b>, <b>Élèves</b> et <b>Comptes</b>. Allons voir ça plus en détail !" },
-  { route: '#/agenda', cible: '.btn.vert', texte: () => "<b>Planning</b> : comme un agenda classique, tu pourras y renseigner tes heures de cours. Pour les cours hebdomadaires, l'appli les replanifie <b>automatiquement</b> sur les autres semaines." },
+  { route: '#/agenda', cible: '.int-planning', texte: () => "<b>Planning</b> : comme un agenda classique, tu pourras y renseigner tes heures de cours. Pour les cours hebdomadaires, l'appli les replanifie <b>automatiquement</b> sur les autres semaines." },
   { route: '#/eleve/demo', ficheDemo: true, cible: '.int-eleves', texte: () => "<b>Élèves</b> : tout professeur a un dossier de suivi de ses élèves ! Ici, tu auras toutes les infos relatives à ton élève : adresse, notes et même les exercices qu'il doit refaire !" },
-  { route: '#/agenda', cible: '.int-comptes', texte: () => "Dans <b>Comptes</b>, tu vois ce qui reste à régler. Quand un élève te paie, appuie sur la petite bourse à côté de son cours : pleine = payé, à moitié = avance, vide = pas encore payé." },
+  { route: '#/agenda/comptes', coursDemo: true, cible: '.int-comptes', texte: () => "Dans <b>Comptes</b>, tu vois ce qui reste à régler. Quand un élève te paie, appuie sur la petite bourse à côté de son cours : pleine = payé, à moitié = avance, vide = pas encore payé." },
   { route: '#/', cible: '.gros.exos', texte: () => "Ici, ce sont les <b>exercices</b> de maths, de physique et de chimie, de la 6e jusqu'au supérieur. Plus besoin de porter tous tes manuels ! 😁 Allons faire un tour !" },
   { route: '#/exos', cible: '.rangee:has(.matiere-btn)', texte: () => "Voilà comment ça se présente : choisis la <b>matière</b> puis le <b>niveau</b> que tu souhaites, et tu auras le catalogue des exercices correspondants." },
   { route: '#/exo', demo: true, cible: '.bascule', texte: () => "Chaque exercice a une version <b>ouverte</b>, avec une seule question où l'élève doit trouver le raisonnement, et une version <b>guidée</b>, avec des questions intermédiaires pour guider l'élève." },
   { route: '#/exo', cible: '.btn.vert', texte: () => "Le <b>corrigé</b> est caché ici, pour que l'élève ne puisse pas tricher 😉" },
-  { route: '#/exo', cible: '.barre-actions', texte: () => "Tu peux recharger 🔄 pour avoir le même exercice avec de nouvelles valeurs. Si tu veux le garder de côté pour le refaire au prochain cours, ajoute-le dans le dossier de l'élève 👤. Tu peux aussi le garder ⭐, le mettre dans une feuille 📄 ou l'imprimer 🖨️." },
+  { route: '#/exo', cible: '.barre-actions', texte: () => "Tu peux recharger 🔄 pour avoir le même exercice avec de nouvelles valeurs. Si tu veux le garder de côté pour le refaire au prochain cours, ajoute-le dans le dossier de l'élève 👤. Tu peux aussi le garder ⭐, le mettre sous forme de document 📄 ou l'imprimer 🖨️." },
   { route: '#/', cible: '.petitsboutons .btn[onclick*="reglages"]', texte: () => "Si tu veux modifier l'affichage (taille du texte, etc.), va dans les <b>Réglages</b>, juste ici." },
   { route: '#/reglages', cible: '.carte:has(input[onchange^="proposerExo"])', texte: () => "Tu as trouvé un exercice intéressant ? Avec ce bouton, prends l'exercice en <b>photo</b> et envoie-le-moi pour que je l'ajoute dans l'application !" },
   { route: '#/reglages', cible: '.carte:has(button[onclick^="exporter"])', texte: () => "Si tu as peur de perdre des données, tu peux faire une <b>sauvegarde</b>. Si besoin, tu peux me l'envoyer." },
@@ -141,7 +141,19 @@ const ficheDemo = () => ({
   notes: 'Exemple de fiche pour le tuto.\nTravaille bien, mais perd ses moyens en contrôle. Revoir les fractions.',
   exos: [{ ...generer('m-proportion-recette', '6e'), corrige: false, cle: 'demo1', le: aujourdhui(), note: 'À refaire sans la calculatrice', fait: false }],
 });
-const retirerDemo = () => { const i = fiches.findIndex((f) => f.id === 'demo'); if (i >= 0) fiches.splice(i, 1); };
+// Cours de démonstration pour l'onglet Comptes (en mémoire seulement)
+const coursDemo = () => {
+  const c = { eleve: 'Léa (démo)', heure: '17:00', duree: 60, matiere: 'Maths', lieu: '12 rue des Lilas', prix: '25', notes: '', serie: null };
+  return [
+    { ...c, id: 'democ1', date: ajoutJours(aujourdhui(), -21), statut: 'paye', paye: true },
+    { ...c, id: 'democ2', date: ajoutJours(aujourdhui(), -14), statut: 'partiel', avance: '10', paye: false },
+    { ...c, id: 'democ3', date: ajoutJours(aujourdhui(), -7), statut: 'non', paye: false },
+  ];
+};
+const retirerDemo = () => {
+  const i = fiches.findIndex((f) => f.id === 'demo'); if (i >= 0) fiches.splice(i, 1);
+  for (let k = cours.length - 1; k >= 0; k--) if (/^democ/.test(cours[k].id)) cours.splice(k, 1);
+};
 function finTuto() {
   document.querySelectorAll('.tuto-voile,.tuto-trou,.tuto-perso').forEach((n) => n.remove());
   retirerDemo(); reglages.tutoVu = true; sauver(); aller('#/');
@@ -150,7 +162,7 @@ let ecriture = null;
 function afficherEtape() {
   const e = ETAPES[tutoEtape]; if (!e) return finTuto();
   if (e.demo) { courant = generer('m-proportion-recette', '6e'); }
-  retirerDemo(); if (e.ficheDemo) fiches.push(ficheDemo());
+  retirerDemo(); if (e.ficheDemo) fiches.push(ficheDemo()); if (e.coursDemo) cours.push(...coursDemo());
   const go = () => {
     const trou = $('.tuto-trou'), perso = $('.tuto-perso');
     const cible = e.cible ? $(e.cible) : null;
