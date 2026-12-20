@@ -720,11 +720,12 @@ window.exporter = async () => {
   // Sur la tablette : menu de partage (Gmail, WhatsApp…) ; sinon, téléchargement classique
   if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
     if (!(await demander('✅ Ta sauvegarde protégée est prête.', [{ texte: '📤 L’envoyer (mail, WhatsApp…)', val: true, coul: 'vert' }, { texte: 'Annuler', val: false }]))) return;
-    try { await navigator.share({ files: [fichier], title: 'Sauvegarde Scholadom', text: 'Sauvegarde de mon agenda Scholadom (protégée par un code)' }); reglages.derniereSauvegarde = aujourdhui(); sauver(); rendre(); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.share({ files: [fichier], title: 'Sauvegarde Scholadom', text: 'Sauvegarde de mon agenda Scholadom (protégée par un code)' }); reglages.derniereSauvegarde = aujourdhui(); sauver(); rendre(); return true; } catch (e) { if (e && e.name === 'AbortError') return; }
   }
   const a = document.createElement('a'); a.href = URL.createObjectURL(fichier); a.download = nom; a.click();
   reglages.derniereSauvegarde = aujourdhui(); sauver(); rendre();
   toast('💾 Copie enregistrée dans « Téléchargements »');
+  return true; // sauvegarde faite (utilisé par le tuto)
 };
 window.importer = async (f) => {
   if (!f) return;

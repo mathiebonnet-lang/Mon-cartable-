@@ -98,14 +98,16 @@ const ETAPES = [
   { route: '#/agenda', cible: '.btn.vert', texte: () => "<b>Planning</b> : comme un agenda classique, tu pourras y renseigner tes heures de cours. Pour les cours hebdomadaires, l'appli les replanifie <b>automatiquement</b> sur les autres semaines." },
   { route: '#/eleve/demo', ficheDemo: true, cible: '.int-eleves', texte: () => "<b>Élèves</b> : tout professeur a un dossier de suivi de ses élèves ! Ici, tu auras toutes les infos relatives à ton élève : adresse, notes et même les exercices qu'il doit refaire !" },
   { route: '#/agenda', cible: '.int-comptes', texte: () => "Dans <b>Comptes</b>, tu vois ce qui reste à régler. Quand un élève te paie, appuie sur la petite bourse à côté de son cours : pleine = payé, à moitié = avance, vide = pas encore payé." },
-  { route: '#/', cible: '.gros.exos', texte: () => "Et là, ce sont les <b>exercices</b> de maths et de physique, de la 6e jusqu'au supérieur. Plus besoin de porter tous tes manuels !" },
-  { route: '#/exo', demo: true, cible: '.bascule', texte: () => "Pour chaque exercice, tu choisis : <b>Guidé</b> (plein de petites questions) ou <b>Ouvert</b> (l'élève cherche le raisonnement tout seul)." },
+  { route: '#/', cible: '.gros.exos', texte: () => "Ici, ce sont les <b>exercices</b> de maths, de physique et de chimie, de la 6e jusqu'au supérieur. Plus besoin de porter tous tes manuels ! 😁 Allons faire un tour !" },
+  { route: '#/exos', cible: '.rangee:has(.matiere-btn)', texte: () => "Voilà comment ça se présente : choisis la <b>matière</b> puis le <b>niveau</b> que tu souhaites, et tu auras le catalogue des exercices correspondants." },
+  { route: '#/exo', demo: true, cible: '.bascule', texte: () => "Chaque exercice a une version <b>ouverte</b>, avec une seule question où l'élève doit trouver le raisonnement, et une version <b>guidée</b>, avec des questions intermédiaires pour guider l'élève." },
   { route: '#/exo', cible: '.btn.vert', texte: () => "Le <b>corrigé</b> est caché ici, pour que l'élève ne puisse pas tricher 😉" },
-  { route: '#/exo', cible: '.barre-actions', texte: () => "🔄 <b>Un autre</b> te donne le même exercice avec de nouveaux nombres. Avec 👤 <b>Élève</b>, tu le mets de côté dans la fiche d'un élève pour le refaire plus tard. Tu peux aussi le garder ⭐, le mettre dans une feuille 📄 ou l'imprimer 🖨️." },
-  { route: '#/', cible: '.petitsboutons .btn[onclick*="reglages"]', texte: () => "Ici, ce sont les <b>Réglages</b> : la taille du texte, ton prénom… et deux boutons utiles que j'ai rangés là pour qu'ils ne te gênent pas pendant tes cours." },
-  { route: '#/reglages', cible: '.carte:has(input[onchange^="proposerExo"])', texte: () => "Un exercice papier te plaît ? Prends-le en <b>photo</b> ici et envoie-le-moi : je l'ajouterai à l'appli, avec des nombres qui changent !" },
-  { route: '#/reglages', cible: '.carte:has(button[onclick^="exporter"])', texte: () => "Et ici, la <b>sauvegarde</b>. Tout est rangé dans ta tablette, alors envoie-toi une copie de temps en temps, par mail par exemple. Comme ça, tu ne perds rien !" },
-  { route: '#/', cible: '.petitsboutons .btn:nth-child(3)', texte: () => "Si tu oublies quelque chose, appuie ici et je reviens tout t'expliquer.<br><br>Bons cours ! Je t'aime ❤️", bouton: 'Merci ma fille !' },
+  { route: '#/exo', cible: '.barre-actions', texte: () => "Tu peux recharger 🔄 pour avoir le même exercice avec de nouvelles valeurs. Si tu veux le garder de côté pour le refaire au prochain cours, ajoute-le dans le dossier de l'élève 👤. Tu peux aussi le garder ⭐, le mettre dans une feuille 📄 ou l'imprimer 🖨️." },
+  { route: '#/', cible: '.petitsboutons .btn[onclick*="reglages"]', texte: () => "Si tu veux modifier l'affichage (taille du texte, etc.), va dans les <b>Réglages</b>, juste ici." },
+  { route: '#/reglages', cible: '.carte:has(input[onchange^="proposerExo"])', texte: () => "Tu as trouvé un exercice intéressant ? Avec ce bouton, prends l'exercice en <b>photo</b> et envoie-le-moi pour que je l'ajoute dans l'application !" },
+  { route: '#/reglages', cible: '.carte:has(button[onclick^="exporter"])', texte: () => "Si tu as peur de perdre des données, tu peux faire une <b>sauvegarde</b>. Si besoin, tu peux me l'envoyer." },
+  { route: '#/reglages', cible: '.carte button[onclick^="exporter"]', action: 'exporter', texte: () => "Maintenant qu'on a fait le tour de l'appli, choisis un <b>code à 8 chiffres</b>.", bouton: '🔒 Choisir mon code' },
+  { route: '#/', cible: '.petitsboutons .btn:nth-child(3)', texte: () => "Voilà, c'est la fin du tuto ! Si besoin, tu peux le revoir en cliquant sur ce bouton !<br><br>J'espère que ce cadeau te plaît et qu'il te sera utile. Des bisouuuus ❤️", bouton: 'Merci ma fille !' },
 ];
 
 let tutoEtape = 0;
@@ -117,7 +119,18 @@ window.lancerTuto = () => {
   const perso = document.createElement('div'); perso.className = 'tuto-perso';
   perso.innerHTML = PERSO_SVG + '<div class="bulle"><div id="tuto-texte"></div><button class="btn bleu" id="tuto-suivant">Suivant ▶</button><button class="petit-lien" id="tuto-fin">Passer le tuto</button></div>';
   document.body.append(voile, trou, perso);
-  $('#tuto-suivant').onclick = () => { tutoEtape++; afficherEtape(); };
+  $('#tuto-suivant').onclick = async () => {
+    const e = ETAPES[tutoEtape];
+    if (e && e.action) {
+      // on cache le tuto le temps de faire la vraie sauvegarde (code + envoi)
+      const avant = reglages.derniereSauvegarde; const elems = document.querySelectorAll('.tuto-voile,.tuto-trou,.tuto-perso');
+      elems.forEach((n) => { n.style.visibility = 'hidden'; });
+      try { await window[e.action](); } catch (err) { /* on reste sur l'étape */ }
+      elems.forEach((n) => { n.style.visibility = ''; });
+      if (reglages.derniereSauvegarde === avant) return afficherEtape(); // annulé : on reste sur cette étape
+    }
+    tutoEtape++; afficherEtape();
+  };
   $('#tuto-fin').onclick = finTuto;
   afficherEtape();
 };
