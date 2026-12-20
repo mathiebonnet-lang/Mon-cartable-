@@ -123,11 +123,12 @@ window.lancerTuto = () => {
     const e = ETAPES[tutoEtape];
     if (e && e.action) {
       // on cache le tuto le temps de faire la vraie sauvegarde (code + envoi)
-      const avant = reglages.derniereSauvegarde; const elems = document.querySelectorAll('.tuto-voile,.tuto-trou,.tuto-perso');
+      const elems = document.querySelectorAll('.tuto-voile,.tuto-trou,.tuto-perso');
       elems.forEach((n) => { n.style.visibility = 'hidden'; });
-      try { await window[e.action](); } catch (err) { /* on reste sur l'étape */ }
+      let ok = false;
+      try { ok = await window[e.action](); } catch (err) { /* on reste sur l'étape */ }
       elems.forEach((n) => { n.style.visibility = ''; });
-      if (reglages.derniereSauvegarde === avant) return afficherEtape(); // annulé : on reste sur cette étape
+      if (!ok) return afficherEtape(); // annulé : on reste sur cette étape
     }
     tutoEtape++; afficherEtape();
   };
